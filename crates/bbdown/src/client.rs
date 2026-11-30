@@ -7526,18 +7526,37 @@ fn normalize_media_urls<const N: usize>(url_groups: [Option<Vec<String>>; N]) ->
         .collect()
 }
 
-fn subtitle_format(url: &str) -> SubtitleFormat {
-    let path = Url::parse(url)
-        .ok()
-        .map_or_else(|| url.to_owned(), |url| url.path().to_owned());
-    match std::path::Path::new(&path)
+pub(crate) fn subtitle_format(url: &str) -> SubtitleFormat {
+    let parsed = Url::parse(url).ok();
+    let path = parsed.as_ref().map_or(url, Url::path);
+    match std::path::Path::new(path)
         .extension()
         .and_then(|extension| extension.to_str())
     {
         Some(extension) if extension.eq_ignore_ascii_case("json") => SubtitleFormat::Json,
         Some(extension) if extension.eq_ignore_ascii_case("ass") => SubtitleFormat::Ass,
+        None if parsed
+            .as_ref()
+            .is_some_and(is_extensionless_ai_subtitle_url) =>
+        {
+            SubtitleFormat::Json
+        }
         _ => SubtitleFormat::Unknown,
     }
+}
+
+fn is_extensionless_ai_subtitle_url(url: &Url) -> bool {
+    const AI_SUBTITLE_PREFIX: &str = "/bfs/ai_subtitle/";
+
+    url.scheme() == "https"
+        && url.host_str() == Some("aisubtitle.hdslb.com")
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.port().is_none()
+        && url
+            .path()
+            .strip_prefix(AI_SUBTITLE_PREFIX)
+            .is_some_and(|object_path| !object_path.is_empty() && !object_path.ends_with('/'))
 }
 
 fn fallback_id(index: usize) -> u32 {
@@ -7683,7 +7702,7 @@ mod tests {
         RestrictedArea, RestrictedAreaConfig, RestrictedAreaProxy, TV_PLAYURL_APP_SECRET,
         TV_PLAYURL_APPKEY, access_key_identity_params, append_pgc_playurl_params,
         append_tv_playurl_params, decode_app_grpc_stream_set, intl_ogv_playurl_params,
-        oauth2_info_params, season_from_pgc, sign_ordered_params,
+        oauth2_info_params, season_from_pgc, sign_ordered_params, subtitle_format,
     };
     use crate::{
         AccessKeyIdentityKeypair, AccessKeyProvider, CodecFamily, CredentialHealthScope,
@@ -7703,6 +7722,54 @@ mod tests {
     use std::net::TcpListener;
     use std::time::{Duration, Instant};
     use url::Url;
+
+    #[test]
+    fn infers_json_for_extensionless_official_ai_subtitle_objects() {
+        assert_eq!(
+            subtitle_format("https://aisubtitle.hdslb.com/bfs/ai_subtitle/2026/track?v=1"),
+            SubtitleFormat::Json
+        );
+        assert_eq!(
+            subtitle_format("https://aisubtitle.hdslb.com/bfs/ai_subtitle/track.ass"),
+            SubtitleFormat::Ass
+        );
+        assert_eq!(
+            subtitle_format("https://subtitle.example/track.JSON"),
+            SubtitleFormat::Json
+        );
+        assert_eq!(
+            subtitle_format("https://subtitle.example/bfs/ai_subtitle/track"),
+            SubtitleFormat::Unknown
+        );
+        assert_eq!(
+            subtitle_format("https://aisubtitle.hdslb.com.evil.example/bfs/ai_subtitle/track"),
+            SubtitleFormat::Unknown
+        );
+        assert_eq!(
+            subtitle_format("https://aisubtitle.hdslb.com/bfs/ai_subtitle-extra/track"),
+            SubtitleFormat::Unknown
+        );
+        assert_eq!(
+            subtitle_format("https://aisubtitle.hdslb.com/bfs/ai_subtitle/track.txt"),
+            SubtitleFormat::Unknown
+        );
+        assert_eq!(
+            subtitle_format("https://aisubtitle.hdslb.com/bfs/ai_subtitle/"),
+            SubtitleFormat::Unknown
+        );
+        assert_eq!(
+            subtitle_format("http://aisubtitle.hdslb.com/bfs/ai_subtitle/track"),
+            SubtitleFormat::Unknown
+        );
+        assert_eq!(
+            subtitle_format("https://user@aisubtitle.hdslb.com/bfs/ai_subtitle/track"),
+            SubtitleFormat::Unknown
+        );
+        assert_eq!(
+            subtitle_format("https://aisubtitle.hdslb.com:8443/bfs/ai_subtitle/track"),
+            SubtitleFormat::Unknown
+        );
+    }
 
     // Synthetic fixtures from joey-private-v3: bearer-a and access-a/access-b, all active.
     const IDENTITY_COOKIE_FIXTURE: &str = "codex_synth_v1_bearer_a";

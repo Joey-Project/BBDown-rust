@@ -40,6 +40,7 @@ bbdown auth login-web
 
 - 运行 `bbdown plan av170001`，查看 `videos` 下可选的清晰度 ID，再给下载命令加 `--video-quality <ID>`。
 - 可用字幕（包括 AI 字幕）默认另存。`--only subtitle` 只下载字幕，`--no-subtitles` 跳过字幕。`plan` 用 `ai=true` 标记识别到的 AI 字幕。`--subtitle-ai exclude-ai` 可排除 AI 字幕，`--subtitle-ai prefer-non-ai` 可优先选择同语言的人工字幕。
+- 只下载 AI 字幕可运行 `bbdown download BV1LwyLzAE9x --only subtitle --subtitle-ai only-ai`。Bilibili 可能需要登录后才返回 AI 字幕轨道。Bilibili 返回的无扩展名 AI 字幕 JSON 会保存为 `.json` 文件。
 - XML 弹幕默认保存。`--danmaku-format xml,ass` 保存两种格式，`--only danmaku` 只下载弹幕，`--no-danmaku` 跳过弹幕。
 
 更多选项请看[用户指南](user-guide.zh-CN.md)。

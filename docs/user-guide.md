@@ -655,6 +655,9 @@ drop AI-generated subtitles when a non-AI track for the same language exists, ex
 subtitles entirely, or download only AI-generated subtitles. Non-default subtitle AI policies are
 included in archive keys so different subtitle sidecar sets do not satisfy one another's duplicate
 preflight.
+For example, `bbdown download BV1LwyLzAE9x --only subtitle --subtitle-ai only-ai` downloads only
+AI subtitle tracks. Sign-in may be needed for Bilibili to return those tracks. Extensionless AI
+subtitle JSON responses from Bilibili are saved with a `.json` extension.
 
 Use `--only video`, `--only audio`, `--only subtitle`, `--only danmaku`, or `--only cover` to write
 one output kind for each planned entry. `video` and `audio` modes select DASH streams and accept the

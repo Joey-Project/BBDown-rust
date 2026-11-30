@@ -1,3 +1,4 @@
+use crate::client::subtitle_format;
 use crate::{
     BiliClient, ChapterTrack, DownloadEntry, DownloadPlan, Error, FlvSegment, Input, MediaStream,
     Result, Selection, SubtitleFormat, SubtitleTrack,
@@ -6572,7 +6573,11 @@ fn subtitle_extension(subtitle: &SubtitleTrack) -> String {
         SubtitleFormat::Json => "json".to_owned(),
         SubtitleFormat::Ass => "ass".to_owned(),
         SubtitleFormat::Unknown => {
-            url_path_extension(&subtitle.url).unwrap_or_else(|| "subtitle".to_owned())
+            if subtitle_format(&subtitle.url) == SubtitleFormat::Json {
+                "json".to_owned()
+            } else {
+                url_path_extension(&subtitle.url).unwrap_or_else(|| "subtitle".to_owned())
+            }
         }
     };
     let sanitized = file_name_token(&extension);
@@ -7593,6 +7598,39 @@ mod tests {
 
         assert!(subtitle_extension(&subtitle).len() <= MAX_SUBTITLE_EXTENSION_BYTES);
         assert!(subtitle_file_name(0, &subtitle).len() <= MAX_FILE_COMPONENT_BYTES);
+    }
+
+    #[test]
+    fn old_unknown_ai_subtitle_tracks_save_as_json() {
+        let subtitle = SubtitleTrack {
+            language: "ai-zh".to_owned(),
+            language_doc: Some("Chinese".to_owned()),
+            is_ai_generated: true,
+            ai_type: Some(1),
+            ai_status: Some(2),
+            url: "https://aisubtitle.hdslb.com/bfs/ai_subtitle/2026/track?v=1".to_owned(),
+            format: SubtitleFormat::Unknown,
+        };
+
+        assert_eq!(subtitle_extension(&subtitle), "json");
+        assert_eq!(
+            Path::new(&subtitle_file_name(0, &subtitle))
+                .extension()
+                .and_then(std::ffi::OsStr::to_str),
+            Some("json")
+        );
+
+        let unrelated = SubtitleTrack {
+            url: "https://subtitle.example/track".to_owned(),
+            ..subtitle.clone()
+        };
+        assert_eq!(subtitle_extension(&unrelated), "subtitle");
+
+        let explicit_ass = SubtitleTrack {
+            url: "https://subtitle.example/track.ass".to_owned(),
+            ..subtitle
+        };
+        assert_eq!(subtitle_extension(&explicit_ass), "ass");
     }
 
     #[test]

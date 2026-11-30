@@ -527,6 +527,8 @@ credentials。探测超时使用 `timed_out`；span/探测失败使用 `probe_fa
 使用 `--subtitle-ai include|prefer-non-ai|exclude-ai|only-ai` 可以保留全部 AI 生成字幕、
 在同语言存在人工字幕时跳过 AI 字幕、完全排除 AI 字幕，或只下载 AI 字幕。非默认 subtitle
 AI policy 会写入 archive key，因此不同字幕旁路集合不会互相满足 duplicate preflight。
+例如，`bbdown download BV1LwyLzAE9x --only subtitle --subtitle-ai only-ai` 只下载 AI 字幕轨道。
+Bilibili 可能需要登录后才返回这些轨道。Bilibili 返回的无扩展名 AI 字幕 JSON 会保存为 `.json` 文件。
 
 使用 `--only video`、`--only audio`、`--only subtitle`、`--only danmaku` 或
 `--only cover` 可让每个计划条目只写入一种输出。`video` 和 `audio` 模式选择 DASH stream，
