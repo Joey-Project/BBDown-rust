@@ -8,6 +8,8 @@ embedding-facing shape of each source line and shipped release.
 
 ## Versions
 
+- [v0.11.4](v0.11.4.md): recognize official extensionless Bilibili AI subtitle URLs as JSON and
+  save the original contents with a `.json` suffix, including with older unknown download plans.
 - [v0.11.3](v0.11.3.md): terminal QR login for Web and TV, SVG QR output, bilingual CLI Quick
   Start guides, and dependency updates.
 - [v0.11.2](v0.11.2.md) fixes FFmpeg format selection for staged mux output and adds selectable MKV output.
