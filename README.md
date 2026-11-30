@@ -49,13 +49,16 @@ episode/season, media-review, timetable, and movie/TV index metadata; bounded UG
 series resolution options; anonymous category-video first-batch metadata and the `category list`
 CLI; and a public bounded danmaku XML decoder and XML-to-ASS renderer backed by `danmaku-renderer`.
 Index routing has its own `index` capability; it does not imply support for search, PUGV, or
-international metadata. `category list` does not fetch a remote catalog, paginate, select items,
-hydrate details, or download media. The separate `category catalog` command returns an offline
-snapshot of the frontend’s bundled channel-menu fallback, not the current effective menu or a complete
-category taxonomy. See the user and embedding guides for its provenance and field meanings. The
-release workflow also uses crates.io OIDC trusted publishing. See the [v0.11.1 release notes](docs/release-notes/v0.11.1.md)
-for API limits and compatibility notes, and
+international metadata. `category list` retrieves a single metadata batch for a caller-selected RID.
+The release workflow uses crates.io OIDC trusted publishing. See the
+[v0.11.1 release notes](docs/release-notes/v0.11.1.md) for API limits and compatibility notes and
 [official releases](https://github.com/Joey-Project/BBDown-rust/releases) for archive availability.
+
+`category catalog` reads the frontend’s bundled channel-menu snapshot offline by default.
+Use `category catalog --live` or `BiliClient::channel_menu` to read the remote configuration with
+its original ordering and groups. See the user and embedding guides for the fields, provenance,
+and limits of both data sources.
+
 Input parsing covers normal videos, PGC and intl episodes, PUGV/cheese courses, B23 short links,
 favorite lists, space videos, collections, series, homepage recommendations, per-video related
 recommendations, watch history, watch-later lists, following video feeds, and space dynamic video
@@ -100,6 +103,7 @@ bbdown ranking --max-response-bytes 2097152 --json
 bbdown category list --rid 1 --json
 bbdown category list --rid 13 --batch-size 15 --max-response-bytes 2097152 --json
 bbdown category catalog --json
+bbdown category catalog --live --json
 ```
 
 `category list` makes one anonymous request to `/x/web-interface/newlist` with the selected `rid`,

@@ -38,12 +38,14 @@ episode/season and media-review hydration, timetable metadata with the independe
 `PgcMetadataCapability::Index` capability. It does not cover search, PUGV, or international
 metadata; see the repository embedding guide for request and response boundaries.
 The `0.11.1` source release also exposes `BiliClient::category_videos` for one anonymous,
-fixed-first-page category video batch. The offline `category_catalog()` API and
-`bbdown category catalog` CLI expose a dated snapshot of the
-frontend’s bundled channel-menu fallback. They do not fetch the current menu, provide a complete
-taxonomy, or enable selection, hydration, or downloads.
-This release also adds bounded UGC collection and series resolution options, public bounded danmaku
+fixed-first-page category video batch. This release also adds bounded UGC collection and series
+resolution options, public bounded danmaku
 XML decoding and ASS rendering APIs, and crates.io OIDC trusted publishing in the release workflow.
+
+The offline `category_catalog()` API and `bbdown category catalog` CLI expose a dated snapshot of
+the frontend’s bundled channel-menu fallback. `BiliClient::channel_menu` and
+`bbdown category catalog --live` read the remote configuration through the configured API base
+and preserve its order and groups. See the repository embedding guide for each API's data scope.
 
 The crate provides staged XML-history-preserving danmaku refresh, deduplicates comments by positive
 IDs with a complete-parameter-and-decoded-text fallback, and regenerates ASS from merged XML. It

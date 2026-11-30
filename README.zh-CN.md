@@ -44,7 +44,9 @@ SpaceDynamic 请求缺少设备 Cookie 值时的初始化逻辑。它还记录�
 `bbdown-core = "0.10"`；`0.9` 依赖不包含这些 API。如果 registry 中尚无 `0.10.0` package，请使用对应的源码检出
 或本地 path dependency。
 `0.11.0` 源码版本增加普通视频搜索及选中条目的 PGC 识别、国内 PGC 分集分组、番剧与国创时间表 metadata、电影/电视剧索引 metadata、热门视频 metadata 和全站排行榜 metadata。排行榜会返回所有有效条目，不再使用此前任意设置的 100 条上限；每个响应的默认大小上限为 1 MiB。这些功能不实现频道、话题、自动 CDN 路由、持久化 CDN 健康状态或自适应 CDN 策略。请参阅 [v0.11.0 发布说明](docs/release-notes/v0.11.0.zh-CN.md)，并查看[官方 Releases](https://github.com/Joey-Project/BBDown-rust/releases)了解归档可用性。
-`0.11.1` 源码版本增加按 capability 声明的 metadata service 路由，用于国内 PGC 分集/season、media-review、时间表与电影/电视剧索引 metadata；新增 UGC 合集和系列解析的显式限额选项；增加匿名分区视频首批 metadata API 与 `category list` CLI；并公开有界弹幕 XML 解码和 XML-to-ASS 渲染 API，使用 `danmaku-renderer` crate。索引路由需要独立的 `index` capability；这不代表支持搜索、PUGV 或 Intl metadata。`category list` 不会获取远程目录、分页、选择条目、补充详情或下载媒体。独立的 `category catalog` 命令返回前端内置频道菜单回退快照，而非当前生效菜单或完整分区分类体系。发布工作流也改用 crates.io OIDC trusted publishing。来源和字段说明见用户指南与嵌入指南及 [v0.11.1 发布说明](docs/release-notes/v0.11.1.zh-CN.md)。
+`0.11.1` 源码版本加入按 capability 声明的 metadata service 路由，覆盖国内 PGC 分集和季度、media-review、时间表与电影和电视剧索引。索引路由有独立的 `index` capability。这些路由的范围限于上述元数据类型。该版本也加入 UGC 合集和系列解析的显式限额选项、匿名分区视频首批元数据 API 与 `category list` CLI，以及基于 `danmaku-renderer` 的有界弹幕 XML 解码和 ASS 渲染 API。`category list` 按指定 RID 获取一批元数据。发布工作流使用 crates.io OIDC trusted publishing。API 限制和兼容性见 [v0.11.1 发布说明](docs/release-notes/v0.11.1.zh-CN.md)，安装包见[官方 Releases](https://github.com/Joey-Project/BBDown-rust/releases)。
+
+`category catalog` 默认离线读取前端内置频道菜单快照。通过 `category catalog --live` 或 `BiliClient::channel_menu` 可读取远程配置，保留原有顺序和分组。两种数据的字段、来源和限制见用户指南与嵌入指南。
 
 ## 当前 CLI
 
@@ -81,6 +83,7 @@ bbdown ranking --max-response-bytes 2097152 --json
 bbdown category list --rid 1 --json
 bbdown category list --rid 13 --batch-size 15 --max-response-bytes 2097152 --json
 bbdown category catalog --json
+bbdown category catalog --live --json
 ```
 
 `category list` 向 `/x/web-interface/newlist` 发起一次匿名请求，使用指定 `rid`、固定 `pn=1` 和正数 `ps` 批量大小参数（默认 20）。有效批次会在正数响应字节上限内按源顺序保留所有返回的 archive 条目（默认 1 MiB）；必需字段格式错误时整批失败，不会静默丢弃条目。请求的批量大小不保证返回条目数量。该当前源码功能不承诺分页、总数、分类树、稳定排序或最新条目；每个返回条目的分类字段独立描述该条目，不会根据请求的 `rid` 推断。
