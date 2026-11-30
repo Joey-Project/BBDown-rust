@@ -40,6 +40,7 @@ For a media page (`md...`), `--select` picks episodes within the resolved season
 
 - Run `bbdown plan av170001` to see selectable quality IDs under `videos`, then add `--video-quality <ID>` to the download command.
 - Available subtitles, including AI tracks, are saved as separate files by default. Use `--only subtitle` to download only subtitles or `--no-subtitles` to skip them. The plan marks recognized AI tracks with `ai=true`. Use `--subtitle-ai exclude-ai` to skip AI tracks or `--subtitle-ai prefer-non-ai` to prefer human subtitles in the same language.
+- To download only AI subtitles, run `bbdown download BV1LwyLzAE9x --only subtitle --subtitle-ai only-ai`. Sign-in may be needed for Bilibili to return AI tracks. Extensionless AI subtitle JSON responses from Bilibili are saved with a `.json` extension.
 - XML danmaku is saved by default. Use `--danmaku-format xml,ass` for both formats, `--only danmaku` to download only danmaku, or `--no-danmaku` to skip it.
 
 See the [User Guide](user-guide.md) for more options.
