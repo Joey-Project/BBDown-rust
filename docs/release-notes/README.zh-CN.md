@@ -7,6 +7,12 @@
 
 ## 版本
 
+- [v0.11.4](v0.11.4.zh-CN.md) 将 B 站官方无后缀 AI 字幕识别为 JSON，并将原始内容保存为 `.json`。旧下载计划中标为 `Unknown` 的同类字幕也适用。
+- [v0.11.3](v0.11.3.zh-CN.md)：Web 和 TV 登录终端二维码、SVG 二维码输出、中英文 CLI 快速开始
+  指南及依赖更新。
+- [v0.11.2](v0.11.2.zh-CN.md) 修复 FFmpeg 暂存封装的格式选择，并新增可选 MKV 输出。
+- [v0.11.1](v0.11.1.zh-CN.md)：capability 声明的 PGC metadata 路由、有界 UGC 合集解析、
+  分区 metadata 与离线目录快照、公开弹幕 XML 解码和 ASS 渲染，以及 crates.io OIDC trusted publishing 工作流。
 - [v0.11.0（2026-10-20 已发布；源码准备说明）](v0.11.0.zh-CN.md)：国内 PGC episode 分组、普通视频搜索、
   番剧/国创时间表、电影/电视剧分类索引、热门视频和全站排行榜 metadata。[GitHub Release](https://github.com/Joey-Project/BBDown-rust/releases/tag/v0.11.0)、
   [crates.io](https://crates.io/crates/bbdown-core/0.11.0)。

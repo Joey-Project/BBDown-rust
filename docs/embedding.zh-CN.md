@@ -320,7 +320,7 @@ PGC 自动识别。如需在现有流程中指定条目，请显式构造 `Input
 
 ### 分区视频批次
 
-当前源码检出增加了 `BiliClient::category_videos`，作为只发起一次请求的 metadata API；该功能不属于 `0.11.0` 发布版本。`CategoryVideoQuery::new(rid)` 默认批量大小为 20、解码响应上限为 1 MiB，默认值分别由 `DEFAULT_CATEGORY_VIDEO_BATCH_SIZE` 和 `DEFAULT_CATEGORY_VIDEO_MAX_RESPONSE_BYTES` 提供。RID、批量大小和字节上限都必须为正数，可通过 `with_batch_size` 和 `with_max_response_bytes` 配置。endpoint 为 `/x/web-interface/newlist`，使用请求的 `rid`、固定 `pn=1` 和 `ps` 批量大小。`max_response_bytes` 限制解码后的响应体字节数；`batch_size` 仅作为请求的 `ps` 值，返回条目数可能不同。条目数量没有任意上限。
+`0.11.1` 源码版本增加 `BiliClient::category_videos`，作为只发起一次请求的 metadata API。`CategoryVideoQuery::new(rid)` 默认批量大小为 20、解码响应上限为 1 MiB，默认值分别由 `DEFAULT_CATEGORY_VIDEO_BATCH_SIZE` 和 `DEFAULT_CATEGORY_VIDEO_MAX_RESPONSE_BYTES` 提供。RID、批量大小和字节上限都必须为正数，可通过 `with_batch_size` 和 `with_max_response_bytes` 配置。endpoint 为 `/x/web-interface/newlist`，使用请求的 `rid`、固定 `pn=1` 和 `ps` 批量大小。`max_response_bytes` 限制解码后的响应体字节数；`batch_size` 仅作为请求的 `ps` 值，返回条目数可能不同。条目数量没有任意上限。
 
 ```rust,no_run
 use bbdown_core::{BiliClient, CategoryVideoQuery, ClientConfig};
@@ -1132,7 +1132,8 @@ future 即可取消进行中的请求；core 不会在后台继续启动解析�
 
 ## 下载执行
 
-下载是显式动作。library 默认禁用 mux，因此嵌入应用不会在未选择的情况下启动 `ffmpeg`。
+下载是显式动作。库默认禁用封装。通过 `DownloadOptions::with_mux` 启用 FFmpeg 后，默认输出 MP4。
+使用 `.with_mux_format(MuxFormat::Mkv)` 可输出 Matroska。
 当选中的上游播放器 metadata 暴露可用章节边界时，plan 条目可能包含 `ChapterTrack`。通过
 `MuxOptions::ffmpeg(...)` 启用 mux 时，这些章节会以临时 ffmetadata 交给 ffmpeg，返回的
 `MuxReport::chapter_count` 会记录写入的章节数量。禁用 mux 时，章节只保留为 plan 条目上的

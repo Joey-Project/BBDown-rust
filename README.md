@@ -2,6 +2,12 @@
 
 # BBDown Rust
 
+## Quick Start
+
+Start with the [CLI Quick Start](docs/quick-start.md).
+
+## Overview
+
 `BBDown Rust` is a Rust-native rewrite of BBDown with two goals:
 
 - expose a reusable `bbdown-core` package / `bbdown_core` crate for other Rust projects;
@@ -38,18 +44,21 @@ PGC episode groups, anime and Chinese-animation timetable metadata, movie/TV ind
 popular-video metadata, and global ranking metadata. Ranking returns all valid rows without the former
 arbitrary 100-row cap and uses a positive 1 MiB default limit per response. These additions do not
 implement channels, topics, automatic CDN routing, persistent CDN health, or adaptive CDN policy.
-This source checkout also supports capability-declared metadata-service routing for domestic PGC
-episode/season, media-review, timetable, and movie/TV index metadata. Index routing has its own
-`index` capability; it does not imply support for search, PUGV, or international metadata.
-The current checkout also adds a separate anonymous category-video first-batch API and the
-`category list` CLI. These are current-source additions outside the `0.11.0` release. `category list`
-does not fetch a remote catalog, paginate, select items, hydrate details, or download media. Without
-`--live`, `category catalog` continues to return the offline snapshot of the frontend’s bundled
-channel-menu fallback. The opt-in `--live` mode reads remote channel-menu configuration metadata; it
-does not establish the site’s current effective or visible menu. See the user and embedding guides for
-its limits and provenance.
-See the [v0.11.0 release notes](docs/release-notes/v0.11.0.md) and
+The `0.11.1` source release adds capability-declared metadata-service routing for domestic PGC
+episode/season, media-review, timetable, and movie/TV index metadata; bounded UGC collection and
+series resolution options; anonymous category-video first-batch metadata and the `category list`
+CLI; and a public bounded danmaku XML decoder and XML-to-ASS renderer backed by `danmaku-renderer`.
+Index routing has its own `index` capability; it does not imply support for search, PUGV, or
+international metadata. `category list` retrieves a single metadata batch for a caller-selected RID.
+The release workflow uses crates.io OIDC trusted publishing. See the
+[v0.11.1 release notes](docs/release-notes/v0.11.1.md) for API limits and compatibility notes and
 [official releases](https://github.com/Joey-Project/BBDown-rust/releases) for archive availability.
+
+`category catalog` reads the frontend’s bundled channel-menu snapshot offline by default.
+Use `category catalog --live` or `BiliClient::channel_menu` to read the remote configuration with
+its original ordering and groups. See the user and embedding guides for the fields, provenance,
+and limits of both data sources.
+
 Input parsing covers normal videos, PGC and intl episodes, PUGV/cheese courses, B23 short links,
 favorite lists, space videos, collections, series, homepage recommendations, per-video related
 recommendations, watch history, watch-later lists, following video feeds, and space dynamic video
@@ -99,7 +108,7 @@ bbdown category catalog --live --json
 
 `category list` makes one anonymous request to `/x/web-interface/newlist` with the selected `rid`,
 fixed `pn=1`, and a positive `ps` batch-size parameter (default 20). A valid batch preserves every returned archive row in source order within a positive response-byte limit (default 1 MiB); malformed required fields fail the batch instead of silently dropping rows. The requested batch size is
-not a guarantee of the number of returned rows. This current-checkout addition does not claim
+not a guarantee of the number of returned rows. This `0.11.1` feature does not claim
 pagination, totals, a category tree, stable ordering, or a latest-item guarantee; category fields
 describe each returned row and are not inferred from the requested `rid`.
 

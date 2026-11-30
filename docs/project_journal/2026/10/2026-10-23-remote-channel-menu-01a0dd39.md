@@ -3,9 +3,9 @@ id: 20261023-remote-channel-menu-01a0dd39
 title: Opt-In Remote Channel Menu Configuration
 status: completed
 created: 2026-10-23
-updated: 2026-10-23
+updated: 2026-11-30
 branch: codex/remote-channel-menu
-pr:
+pr: https://github.com/Joey-Project/BBDown-rust/pull/122
 supersedes: []
 superseded_by:
 ---
@@ -19,7 +19,7 @@ superseded_by:
 
 ## Current State
 
-- The feature and response-budget/request-header corrections passed the latest full local CI gate and bounded actual CLI acceptance. This entry records target-branch behavior after squash and keeps earlier validation tied to its original source state.
+- PR #122 incorporates `master` at `e5587fb` and retains the response-budget and request-header corrections. This entry documents the feature and ties validation results to the source state they exercised.
 - CLI: `bbdown category catalog --live [--max-response-bytes N] [--json]`. Omitting `--live` preserves the offline command's behavior and makes no request. Live mode uses the configured API base and request timeout, sends one anonymous request, and fails explicitly without an offline fallback. It does not initialize credential, PGC, resolver, or restricted-area proxy configuration.
 - Rust: `BiliClient::channel_menu(&ChannelMenuOptions) -> Result<ChannelMenu>`, with a 1 MiB default and configurable positive `max_response_bytes`; zero is rejected before HTTP. The same cap limits decoded HTTP response bytes and the cumulative encoded bytes of selected records plus each materialized root key's UTF-8 bytes. Duplicate key occurrences are charged repeatedly before materialization. There is no arbitrary row-count cap or literal heap-byte guarantee; callers may raise the cap.
 - The anonymous request uses the configured `User-Agent`, `Accept: application/json`, and fixed `Referer: https://www.bilibili.com/`. It sends no Cookie or access key and follows no redirects.
@@ -38,6 +38,8 @@ superseded_by:
 
 ## Validation
 
+- With `master` at `e5587fb` merged into PR #122, `just ci` passed on 2026-11-30. Formatting, strict Clippy, and the Rust 1.95 workspace check passed. The workspace suite passed 1,089 tests with 4 ignored, and the standalone CLI suite passed 218 tests. The 46-file core package dry run completed.
+- The refreshed CLI returned 28 roots and 114 descendants from the bundled snapshot with an unreachable API base. The live command returned 39 roots and 204 descendants, version `1794552659461`, from one anonymous request to the official API. Neither command requires credentials or accesses media.
 - Historical initial validation below is scoped to implementation state `f0c9884`, before the review corrections to response-budget accounting and request headers. Its historical CLI acceptance used a working-tree binary based on `d2452f6`, also before those corrections; it does not validate the new accounting/header behavior.
 - `just ci` passed on 2026-10-23 from 16:15:34.692722Z to 16:17:25.936746Z (111.244 seconds): formatting, strict Clippy, Rust 1.95 workspace check, 1,051 workspace tests passed with 4 ignored, a separate 216-test CLI suite passed, and the 43-file core package dry run succeeded. No package was published. CI made no Bilibili, credential, or media requests.
 - Post-review `just ci` passed on the corrected working-tree build based on `f0c9884`, from 2026-10-23T16:40:23.271207Z to 16:41:29.078731Z (65.808 seconds), exit 0. Formatting, strict Clippy, and the Rust 1.95 workspace check passed; 1,052 workspace tests passed with 4 ignored and 0 failed; a separate 216-test CLI suite passed; and the 43-file core package dry run succeeded. No package was published. Receipt: `/private/tmp/bbdown-next-channel-20261023-01a0dd39/ci-post-review.log.json`.

@@ -258,7 +258,7 @@ PGC 自动识别。如需指定某个条目，请显式把其 BVID 或 aid 传�
 
 ## 分区视频批次
 
-当前源码检出增加了仅提供 metadata 的命令；该功能不属于 `v0.11.0` 发布版本：
+`v0.11.1` 源码版本增加了仅提供 metadata 的命令：
 
 ```bash
 bbdown category list --rid 1 --json
@@ -271,7 +271,7 @@ bbdown category list --rid 13 --batch-size 15 --max-response-bytes 2097152 --jso
 
 ## 分区导航菜单快照
 
-当前源码检出提供离线目录命令；该功能不属于 `v0.11.0` 发布版本：
+`v0.11.1` 源码版本提供离线目录命令：
 
 ```bash
 bbdown category catalog --json
@@ -539,6 +539,8 @@ credentials。探测超时使用 `timed_out`；span/探测失败使用 `probe_fa
 使用 `--subtitle-ai include|prefer-non-ai|exclude-ai|only-ai` 可以保留全部 AI 生成字幕、
 在同语言存在人工字幕时跳过 AI 字幕、完全排除 AI 字幕，或只下载 AI 字幕。非默认 subtitle
 AI policy 会写入 archive key，因此不同字幕旁路集合不会互相满足 duplicate preflight。
+例如，`bbdown download BV1LwyLzAE9x --only subtitle --subtitle-ai only-ai` 只下载 AI 字幕轨道。
+Bilibili 可能需要登录后才返回这些轨道。Bilibili 返回的无扩展名 AI 字幕 JSON 会保存为 `.json` 文件。
 
 使用 `--only video`、`--only audio`、`--only subtitle`、`--only danmaku` 或
 `--only cover` 可让每个计划条目只写入一种输出。`video` 和 `audio` 模式选择 DASH stream，
@@ -755,11 +757,11 @@ bbdown danmaku update av170001 --archive-file downloads/archive.json \
 `--request-timeout-seconds` 作用于 API 请求。媒体正文读取使用
 `--download-idle-timeout-seconds`；传入 `0` 可禁用该 idle timeout。
 
-默认通过 `ffmpeg` 启用 mux。使用 `--ffmpeg <path>` 选择二进制，或使用 `--no-mux` 仅保留
-下载的媒体旁路文件。可复用 crate 通过 `DownloadOptions::mux` 让外部进程执行保持显式。
-重新 mux 会先写入并校验临时输出，然后替换最终文件，因此失败的 mux 会保留已有 mux 文件。
-当 plan 条目包含章节且启用 ffmpeg mux 时，BBDown 会通过临时 ffmetadata 输入把这些章节写
-入 mux 后 MP4。JSON 下载报告会用 `mux.chapter_count` 报告交给 ffmpeg 的章节数量。
+`download` 默认用 `ffmpeg` 将媒体封装为 MP4。使用 `--mux-format mkv` 可输出 Matroska，
+`--ffmpeg <path>` 可选择二进制，`--no-mux` 可直接保留下载的媒体文件。`--mux-format` 适用于启用封装的完整下载。
+FFmpeg 直接复制媒体轨道到所选容器。重新封装时，BBDown 先写入并校验暂存文件，再替换成品。
+当播放计划包含章节且启用 FFmpeg 封装时，BBDown 通过临时 ffmetadata 输入将章节写入成品文件。
+JSON 下载报告的 `mux.chapter_count` 记录交给 FFmpeg 的章节数量。
 
 ## 凭据
 
@@ -885,12 +887,13 @@ key fresh，CLI 也会刷新 ready 的通用 access key 并重试一次 planning
 `--credential-stale-after-seconds` 和 `--credential-expiring-within-seconds`，或等价的
 `BBDOWN_CREDENTIAL_PREFLIGHT`、`BBDOWN_CREDENTIAL_STALE_AFTER_SECONDS` 和
 `BBDOWN_CREDENTIAL_EXPIRING_WITHIN_SECONDS` 环境变量调整本地 lifecycle policy。
-`auth login-web` 打印二维码登录 URL，轮询到扫码确认，并保存得到的
-cookie。`auth login-tv` 使用 TV 二维码流程，保存 TV 专用 access key 供未来 TV/app 流程使
+`auth login-web` 和 `auth login-tv` 会打印登录链接，并在空间足够的终端里显示二维码。设置 `NO_COLOR` 后也会显示。
+终端空间不足时，可以放大窗口或用 `--qr-output login.svg` 保存到新的 SVG 文件。重定向输出或使用 `--json` 时也可以保存 SVG。
+`auth login-web` 在扫码确认后保存 cookie。`auth login-tv` 保存 TV 专用 access key 供未来 TV/app 流程使
 用，不会覆盖由通用 access-key 命令导入或获取的 intl/Bstar access key。使用 `--json` 时，
 登录命令会打印换行分隔 JSON 事件：`ticket` 在轮询或 handoff 前包含登录 URL 和
 `qr_payload`，`saved` 只包含脱敏后的凭据布尔值。当前 WEB 和 TV 登录流程中，`qr_payload`
-与扫码 URL 相同，嵌入项目可以直接把它渲染成二维码。请把登录 URL 和 QR payload 当成临
+与扫码 URL 相同，嵌入项目可以直接把它渲染成二维码。请把登录 URL、QR payload 和导出的二维码文件当成临
 时登录密钥，因为它们包含登录 handoff 状态。状态输出或 `saved` JSON 事件不会打印 token
 值。
 WEB 和 TV 二维码登录会记录 lifecycle source 和获取时间；只有上游响应提供可靠过期字段时

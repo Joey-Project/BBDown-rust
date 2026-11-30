@@ -27,19 +27,25 @@ pub use client::{
     ChannelMenu, ChannelMenuEntry, ChannelMenuOptions, ClientConfig,
     DEFAULT_CATEGORY_VIDEO_BATCH_SIZE, DEFAULT_CATEGORY_VIDEO_MAX_RESPONSE_BYTES,
     DEFAULT_CHANNEL_MENU_MAX_RESPONSE_BYTES, DEFAULT_RANKING_VIDEO_MAX_RESPONSE_BYTES,
-    EndpointConfig, MetadataCollectionInfo, MetadataConsistency, MetadataCursor, MetadataPage,
-    MetadataPageOptions, MetadataStopReason, PGC_INDEX_MAX_FILTER_GROUPS,
-    PGC_INDEX_MAX_FILTER_VALUES, PGC_INDEX_MAX_ORDERS, PGC_INDEX_MAX_PAGE_SIZE,
-    PGC_METADATA_SERVICE_DEFAULT_MAX_RESPONSE_BYTES, PGC_TIMETABLE_MAX_DAYS,
-    PGC_TIMETABLE_MAX_ROWS, POPULAR_VIDEO_MAX_PAGE_SIZE, PgcIndexConditions, PgcIndexFilter,
-    PgcIndexFilterSelection, PgcIndexFilterValue, PgcIndexItem, PgcIndexKind, PgcIndexOrder,
-    PgcIndexOrderOption, PgcIndexPage, PgcIndexQuery, PgcIndexSort, PgcMetadataCapability,
-    PgcMetadataRoute, PgcMetadataService, PgcTimetable, PgcTimetableDay, PgcTimetableEpisode,
-    PgcTimetableKind, PgcWebPlayurlRoute, PlayurlMode, PopularVideoItem, PopularVideoPage,
-    PopularVideoQuery, PopularVideoStats, RankingVideoItem, RankingVideoOptions, RankingVideoPage,
-    RankingVideoStats, RestrictedArea, RestrictedAreaConfig, RestrictedAreaProxy,
-    RestrictedAreaProxyKind, VIDEO_SEARCH_MAX_ITEMS, VideoSearchItem, VideoSearchOrder,
-    VideoSearchPage, VideoSearchQuery,
+    DEFAULT_UGC_COLLECTION_RESOLVE_MAX_EXPANDED_PAGES,
+    DEFAULT_UGC_COLLECTION_RESOLVE_MAX_RAW_ARCHIVES, DEFAULT_UGC_COLLECTION_RESOLVE_MAX_REQUESTS,
+    DEFAULT_UGC_COLLECTION_RESOLVE_MAX_RESPONSE_BYTES,
+    DEFAULT_UGC_COLLECTION_RESOLVE_MAX_RESULT_BYTES, EndpointConfig,
+    MAX_UGC_COLLECTION_RESOLVE_EXPANDED_PAGES, MAX_UGC_COLLECTION_RESOLVE_RAW_ARCHIVES,
+    MAX_UGC_COLLECTION_RESOLVE_REQUESTS, MAX_UGC_COLLECTION_RESOLVE_RESPONSE_BYTES,
+    MAX_UGC_COLLECTION_RESOLVE_RESULT_BYTES, MetadataCollectionInfo, MetadataConsistency,
+    MetadataCursor, MetadataPage, MetadataPageOptions, MetadataStopReason,
+    PGC_INDEX_MAX_FILTER_GROUPS, PGC_INDEX_MAX_FILTER_VALUES, PGC_INDEX_MAX_ORDERS,
+    PGC_INDEX_MAX_PAGE_SIZE, PGC_METADATA_SERVICE_DEFAULT_MAX_RESPONSE_BYTES,
+    PGC_TIMETABLE_MAX_DAYS, PGC_TIMETABLE_MAX_ROWS, POPULAR_VIDEO_MAX_PAGE_SIZE,
+    PgcIndexConditions, PgcIndexFilter, PgcIndexFilterSelection, PgcIndexFilterValue, PgcIndexItem,
+    PgcIndexKind, PgcIndexOrder, PgcIndexOrderOption, PgcIndexPage, PgcIndexQuery, PgcIndexSort,
+    PgcMetadataCapability, PgcMetadataRoute, PgcMetadataService, PgcTimetable, PgcTimetableDay,
+    PgcTimetableEpisode, PgcTimetableKind, PgcWebPlayurlRoute, PlayurlMode, PopularVideoItem,
+    PopularVideoPage, PopularVideoQuery, PopularVideoStats, RankingVideoItem, RankingVideoOptions,
+    RankingVideoPage, RankingVideoStats, RestrictedArea, RestrictedAreaConfig, RestrictedAreaProxy,
+    RestrictedAreaProxyKind, UgcCollectionResolveOptions, VIDEO_SEARCH_MAX_ITEMS, VideoSearchItem,
+    VideoSearchOrder, VideoSearchPage, VideoSearchQuery,
 };
 pub use credential_preflight::{
     CredentialPreflightIssue, CredentialPreflightMode, CredentialPreflightReport,
@@ -61,6 +67,7 @@ pub use credentials::{
 };
 pub use danmaku::{
     DanmakuFormat, DanmakuFormats, DanmakuXmlMerge, merge_xml_append_only, merge_xml_preserving,
+    render_danmaku_ass,
 };
 pub use download::{
     CdnProbeResult, DanmakuAssStatistics, DanmakuUpdateOptions, DanmakuUpdatePolicy,
@@ -68,9 +75,9 @@ pub use download::{
     DownloadFileKind, DownloadMode, DownloadOptions, DownloadOutputConflict, DownloadPathTemplates,
     DownloadPreflight, DownloadReport, DownloadReportSummary, DownloadedFile, DuplicateDecision,
     EntryDanmakuUpdateReport, EntryDownloadReport, EntryDownloadSummary, MediaHostOptions,
-    MuxOptions, MuxReport, RetryPolicy, SidecarOptions, StagedDanmakuFile, StagedDanmakuUpdate,
-    StreamSelection, SubtitleAiPolicy, archive_entry_allows_danmaku_update, probe_media_cdns,
-    probe_media_cdns_with_progress,
+    MuxFormat, MuxOptions, MuxReport, RetryPolicy, SidecarOptions, StagedDanmakuFile,
+    StagedDanmakuUpdate, StreamSelection, SubtitleAiPolicy, archive_entry_allows_danmaku_update,
+    decode_danmaku_xml, probe_media_cdns, probe_media_cdns_with_progress,
 };
 pub use error::{Error, Result};
 pub use input::Input;

@@ -20,7 +20,7 @@ use bbdown_core::{
     DanmakuUpdatePolicy, DownloadArchive, DownloadCancellationToken, DownloadMode, DownloadOptions,
     DownloadPathTemplates, DownloadPlan, DownloadPreflight, DownloadProgressEvent,
     DownloadProgressSink, DownloadReport, DuplicateDecision, EndpointConfig, Input,
-    MediaHostOptions, MediaStream, MuxOptions, PgcIndexFilterSelection, PgcIndexKind,
+    MediaHostOptions, MediaStream, MuxFormat, MuxOptions, PgcIndexFilterSelection, PgcIndexKind,
     PgcIndexOrder, PgcIndexQuery, PgcIndexSort, PgcMetadataCapability, PgcMetadataRoute,
     PgcMetadataService, PgcTimetable, PgcTimetableKind, PlaybackPlan, PlayurlMode,
     PopularVideoPage, PopularVideoQuery, QrLoginCredentials, QrLoginCredentialsState, QrLoginKind,
@@ -44,6 +44,8 @@ use std::sync::{
 };
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::task::JoinHandle;
+
+mod terminal_qr;
 
 const DEFAULT_ACCESS_KEY_AUTH_BASE: &str = "https://www.biliplus.com";
 const DEFAULT_ACCESS_KEY_CALLBACK_ORIGIN: &str = "https://www.bilibili.com";
@@ -517,6 +519,14 @@ struct DownloadCliArgs {
     danmaku_formats: Vec<DanmakuFormatArg>,
     #[arg(long)]
     no_mux: bool,
+    #[arg(
+        long,
+        value_enum,
+        value_name = "FORMAT",
+        conflicts_with_all = ["no_mux", "only"],
+        help = "Choose the container for FFmpeg output (default: mp4)"
+    )]
+    mux_format: Option<MuxFormatArg>,
     #[arg(long, value_name = "ID")]
     video_quality: Option<u32>,
     #[arg(long, value_name = "ID")]
@@ -549,6 +559,21 @@ struct DownloadCliArgs {
     force_replace_host: bool,
     #[arg(long)]
     allow_pcdn: bool,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum MuxFormatArg {
+    Mp4,
+    Mkv,
+}
+
+impl From<MuxFormatArg> for MuxFormat {
+    fn from(value: MuxFormatArg) -> Self {
+        match value {
+            MuxFormatArg::Mp4 => Self::Mp4,
+            MuxFormatArg::Mkv => Self::Mkv,
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -1063,6 +1088,7 @@ struct DownloadOptionCliArgs {
     download_idle_timeout_seconds: u64,
     only: Option<DownloadOnlyArg>,
     execution: DownloadExecutionCliFlags,
+    mux_format: Option<MuxFormatArg>,
     sidecars: DownloadSidecarCliFlags,
     media_hosts: DownloadMediaHostCliFlags,
     cdn_probe: bool,
@@ -1135,7 +1161,7 @@ fn download_options_from_cli(args: DownloadOptionCliArgs) -> anyhow::Result<Down
     };
     let media_hosts = media_host_options_from_cli(args.media_hosts)?;
     let path_templates = path_templates_from_cli(args.templates);
-    Ok(DownloadOptions::new(args.output_dir)
+    let options = DownloadOptions::new(args.output_dir)
         .with_retry_policy(RetryPolicy::new(
             args.retry_attempts,
             Duration::from_millis(args.retry_backoff_ms),
@@ -1156,7 +1182,8 @@ fn download_options_from_cli(args: DownloadOptionCliArgs) -> anyhow::Result<Down
         .with_media_hosts(media_hosts)
         .with_cdn_probe(args.cdn_probe)
         .with_cdn_parallelism(args.cdn_parallel.unwrap_or(1))
-        .with_mux(mux))
+        .with_mux(mux);
+    Ok(options.with_mux_format(args.mux_format.map(Into::into).unwrap_or_default()))
 }
 
 fn danmaku_update_options_from_cli(
@@ -1253,6 +1280,12 @@ struct SecretImportArgs {
 struct QrLoginArgs {
     #[arg(long)]
     json: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Write a standalone QR code SVG without overwriting an existing file"
+    )]
+    qr_output: Option<PathBuf>,
     #[arg(long, default_value_t = 180)]
     timeout_seconds: u64,
     #[arg(long, default_value_t = 1)]
@@ -1611,6 +1644,7 @@ async fn handle_download_cli(
             no_resume: args.no_resume,
             no_mux: args.no_mux,
         },
+        mux_format: args.mux_format,
         sidecars: DownloadSidecarCliFlags {
             no_cover: args.no_cover,
             no_subtitles: args.no_subtitles,
@@ -6059,10 +6093,32 @@ async fn handle_qr_login(
         QrLoginKind::Tv => client.create_tv_qr_login().await?,
     };
     let output = ticket.output();
+    let should_render_terminal_qr = !args.json && io::stdout().is_terminal();
+    let qr_code = if args.qr_output.is_some() || should_render_terminal_qr {
+        qrcode::QrCode::new(output.qr_payload.as_bytes()).ok()
+    } else {
+        None
+    };
+    if let Some(path) = args.qr_output.as_deref() {
+        let code = qr_code
+            .as_ref()
+            .context("failed to encode QR login payload")?;
+        terminal_qr::write_svg_noclobber(code, path)?;
+    }
     if args.json {
         print_qr_ticket_json(&output)?;
     } else {
         print_human_line(format_args!("scan: {}", output.url))?;
+        if let Some(path) = args.qr_output.as_deref() {
+            print_human_line(format_args!("qr_saved: {}", path.display()))?;
+        }
+        if let Some(code) = qr_code.as_ref()
+            && terminal_qr::print_if_supported(code)? == terminal_qr::TerminalQrOutcome::TooSmall
+        {
+            print_human_line(
+                "terminal is too small for a QR code; enlarge it or use --qr-output FILE",
+            )?;
+        }
     }
     let credentials = wait_for_qr_login(&client, &ticket, &args).await?;
     let acquired_at_unix_millis = current_unix_millis();

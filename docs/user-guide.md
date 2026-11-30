@@ -324,7 +324,7 @@ access rules.
 
 ## Category Video Batch
 
-The current source checkout adds a metadata-only command; it is not part of the `v0.11.0` release:
+The `v0.11.1` source release adds a metadata-only command:
 
 ```bash
 bbdown category list --rid 1 --json
@@ -351,7 +351,7 @@ does not add generic inputs, item selection, hydration, playurl resolution, or d
 
 ## Category Catalog Snapshot
 
-The current source checkout provides an offline catalog command; it is not part of the `v0.11.0` release:
+The `v0.11.1` source release provides an offline catalog command:
 
 ```bash
 bbdown category catalog --json
@@ -667,6 +667,9 @@ drop AI-generated subtitles when a non-AI track for the same language exists, ex
 subtitles entirely, or download only AI-generated subtitles. Non-default subtitle AI policies are
 included in archive keys so different subtitle sidecar sets do not satisfy one another's duplicate
 preflight.
+For example, `bbdown download BV1LwyLzAE9x --only subtitle --subtitle-ai only-ai` downloads only
+AI subtitle tracks. Sign-in may be needed for Bilibili to return those tracks. Extensionless AI
+subtitle JSON responses from Bilibili are saved with a `.json` extension.
 
 Use `--only video`, `--only audio`, `--only subtitle`, `--only danmaku`, or `--only cover` to write
 one output kind for each planned entry. `video` and `audio` modes select DASH streams and accept the
@@ -921,12 +924,13 @@ bbdown danmaku update av170001 --archive-file downloads/archive.json \
 `--request-timeout-seconds` applies to API requests. Media body reads use
 `--download-idle-timeout-seconds`; pass `0` to disable that idle timeout.
 
-Muxing is enabled by default through `ffmpeg`. Use `--ffmpeg <path>` to choose a binary or
-`--no-mux` to keep downloaded media files as sidecars only. The reusable crate keeps external
-process execution explicit through `DownloadOptions::mux`. A mux rerun writes and validates a
-temporary output before replacing the final file, so a failed mux keeps any existing muxed file.
+By default, `download` uses `ffmpeg` to mux media into MP4. Use `--mux-format mkv` for Matroska,
+`--ffmpeg <path>` to choose a binary, or `--no-mux` to keep the downloaded media files. The
+`--mux-format` option applies to a full download with muxing enabled. FFmpeg stream-copies the
+tracks into the chosen container. A mux rerun stages and validates the output before replacing
+the final file.
 When a plan entry contains chapters and ffmpeg muxing is enabled, BBDown writes those chapters into
-the muxed MP4 through a temporary ffmetadata input. The JSON download report includes
+the muxed file through a temporary ffmetadata input. The JSON download report includes
 `mux.chapter_count` for the number of chapters handed to ffmpeg.
 
 ## Credentials
@@ -1070,15 +1074,18 @@ fresh. Tune the local lifecycle policy with global `--credential-stale-after-sec
 `--credential-expiring-within-seconds`, or the equivalent `BBDOWN_CREDENTIAL_PREFLIGHT`,
 `BBDOWN_CREDENTIAL_STALE_AFTER_SECONDS`, and `BBDOWN_CREDENTIAL_EXPIRING_WITHIN_SECONDS`
 environment variables.
-`auth login-web` prints a QR login URL, polls until scan confirmation, and saves the resulting
-cookie. `auth login-tv` uses the TV QR flow and saves a TV-specific access key for future TV/app
-flows without overwriting the generic intl/Bstar access key imported or acquired through the generic
-access-key commands. With `--json`, login commands print newline-delimited JSON events: `ticket`
+`auth login-web` and `auth login-tv` print the login URL and display a QR code in terminals with
+enough space, including when `NO_COLOR` is set. If the terminal is too small, enlarge it or use
+`--qr-output login.svg`. This option saves a new SVG for scanning and works when output is redirected
+or `--json` is enabled. `auth login-web` saves a cookie after scan confirmation. `auth login-tv`
+saves a TV-specific access key for future TV/app flows without overwriting the generic intl/Bstar
+access key imported or acquired through the generic access-key commands. With `--json`, login
+commands print newline-delimited JSON events: `ticket`
 includes the login URL plus `qr_payload` before polling or handoff, and `saved` includes only
 redacted credential booleans. For current WEB and TV login flows, `qr_payload` is the same URL and
-can be rendered directly as a QR code by embedding projects. Treat login URLs and QR payloads as
-temporary login secrets because they contain login handoff state. Token values are not printed by
-status or the `saved` JSON event.
+can be rendered directly as a QR code by embedding projects. Treat login URLs, QR payloads, and
+exported QR files as temporary login secrets because they contain login handoff state. Token values
+are not printed by status or the `saved` JSON event.
 WEB and TV QR login record lifecycle source and acquisition time, but only record an expiry when the
 upstream response provides a reliable expiry field. When QR polling returns refresh metadata, the CLI
 saves the raw refresh token as a profile secret for later `auth renew-web`, `auth renew-tv`, or

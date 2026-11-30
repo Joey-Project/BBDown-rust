@@ -1,6 +1,6 @@
 [package]
 name = "bbdown-core"
-version = "0.11.0"
+version = "0.11.4"
 description = "Rust library for resolving Bilibili metadata, download plans, media, subtitles, and danmaku."
 edition.workspace = true
 license.workspace = true
@@ -14,6 +14,7 @@ categories = ["api-bindings", "multimedia::video", "web-programming"]
 
 [dependencies]
 base64.workspace = true
+danmaku-renderer.workspace = true
 flate2.workspace = true
 futures-util.workspace = true
 http.workspace = true

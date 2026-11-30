@@ -4750,6 +4750,7 @@ fn plan_json_resolves_mock_video_streams() -> anyhow::Result<()> {
     assert_eq!(json["entries"][0]["subtitles"][0]["is_ai_generated"], true);
     assert_eq!(json["entries"][0]["subtitles"][0]["ai_type"], 1);
     assert_eq!(json["entries"][0]["subtitles"][0]["ai_status"], 2);
+    assert_eq!(json["entries"][0]["subtitles"][0]["format"], "json");
     assert_eq!(
         json["entries"][0]["danmaku"]["xml_url"],
         "https://comment.bilibili.com/2.xml"
@@ -5860,7 +5861,7 @@ fn mock_video_stream_plan_endpoints(server: &MockServer) {
                 "subtitle": {"subtitles": [{
                     "lan": "ai-en",
                     "lan_doc": "English (AI)",
-                    "subtitle_url": "https://subtitle.example/ai-en.json",
+                    "subtitle_url": "https://aisubtitle.hdslb.com/bfs/ai_subtitle/opaque-ai-object",
                     "ai_type": 1,
                     "ai_status": 2
                 }]},
@@ -7910,11 +7911,12 @@ fn download_json_writes_mock_media_files() -> anyhow::Result<()> {
 }
 
 #[test]
-fn download_subtitle_ai_policy_excludes_ai_tracks() -> anyhow::Result<()> {
+fn download_subtitle_ai_policy_only_ai_writes_json_without_media() -> anyhow::Result<()> {
     let server = MockServer::start();
     let temp = tempfile::tempdir()?;
     let credential_file = temp.path().join("credentials.json");
-    let output_dir = temp.path().join("downloads");
+    let exclude_ai_output_dir = temp.path().join("exclude-ai-downloads");
+    let only_ai_output_dir = temp.path().join("only-ai-downloads");
     server.mock(|when, then| {
         when.method(GET)
             .path("/x/web-interface/view")
@@ -7945,7 +7947,7 @@ fn download_subtitle_ai_policy_excludes_ai_tracks() -> anyhow::Result<()> {
                     }, {
                         "lan": "ai-en",
                         "lan_doc": "English (AI)",
-                        "subtitle_url": format!("{}/subtitle-ai.ass", server.base_url()),
+                        "subtitle_url": format!("{}/subtitle-ai.json", server.base_url()),
                         "ai_type": 1,
                         "ai_status": 2
                     }]
@@ -7957,40 +7959,76 @@ fn download_subtitle_ai_policy_excludes_ai_tracks() -> anyhow::Result<()> {
         when.method(GET).path("/subtitle.ass");
         then.status(200).body("manual");
     });
+    let ai_json = r#"{"body":[{"from":0,"to":1000,"content":"AI subtitle"}]}"#;
     let ai_subtitle = server.mock(|when, then| {
-        when.method(GET).path("/subtitle-ai.ass");
-        then.status(200).body("ai");
+        when.method(GET).path("/subtitle-ai.json");
+        then.status(200).body(ai_json);
+    });
+    let media = server.mock(|when, then| {
+        when.method(GET).path("/x/player/playurl");
+        then.status(500);
     });
 
-    let mut command = bbdown_command()?;
-    command
+    let excluded = download_subtitle_policy_json(
+        &server,
+        &credential_file,
+        &exclude_ai_output_dir,
+        "exclude-ai",
+    )?;
+    assert_eq!(manual_subtitle.calls(), 1);
+    assert_eq!(ai_subtitle.calls(), 0);
+    assert_eq!(
+        fs::read_to_string(downloaded_file_path(&excluded, "subtitle")?)?,
+        "manual"
+    );
+
+    let only_ai =
+        download_subtitle_policy_json(&server, &credential_file, &only_ai_output_dir, "only-ai")?;
+
+    assert_eq!(manual_subtitle.calls(), 1);
+    assert_eq!(ai_subtitle.calls(), 1);
+    assert_eq!(
+        only_ai["entries"][0]["files"].as_array().map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(
+        fs::read_to_string(downloaded_file_path(&only_ai, "subtitle")?)?,
+        ai_json
+    );
+    assert_eq!(
+        Path::new(downloaded_file_path(&only_ai, "subtitle")?).extension(),
+        Some(std::ffi::OsStr::new("json"))
+    );
+    media.assert_calls(0);
+    Ok(())
+}
+
+fn download_subtitle_policy_json(
+    server: &MockServer,
+    credential_file: &Path,
+    output_dir: &Path,
+    policy: &str,
+) -> anyhow::Result<Value> {
+    let output = bbdown_command()?
         .arg("--credential-file")
-        .arg(&credential_file)
+        .arg(credential_file)
         .arg("--api-base")
         .arg(server.base_url())
         .arg("download")
         .arg("av170001")
         .arg("--output-dir")
-        .arg(&output_dir)
+        .arg(output_dir)
         .arg("--only")
         .arg("subtitle")
         .arg("--subtitle-ai")
-        .arg("exclude-ai")
-        .arg("--json");
-    let output = command.assert().success().get_output().stdout.clone();
-    let json: Value = serde_json::from_slice(&output)?;
-
-    assert_eq!(manual_subtitle.calls(), 1);
-    assert_eq!(ai_subtitle.calls(), 0);
-    assert_eq!(
-        json["entries"][0]["files"].as_array().map(Vec::len),
-        Some(1)
-    );
-    assert_eq!(
-        fs::read_to_string(downloaded_file_path(&json, "subtitle")?)?,
-        "manual"
-    );
-    Ok(())
+        .arg(policy)
+        .arg("--json")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    Ok(serde_json::from_slice(&output)?)
 }
 
 #[test]
@@ -13489,7 +13527,7 @@ fn download_archive_rejects_archive_file_inside_keep_both_output_root() -> anyho
 #[cfg(unix)]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn download_json_default_mux_keeps_stdout_valid() -> anyhow::Result<()> {
+fn download_json_mux_format_selection_keeps_stdout_valid() -> anyhow::Result<()> {
     let server = MockServer::start();
     let temp = tempfile::tempdir()?;
     let credential_file = temp.path().join("credentials.json");
@@ -13570,6 +13608,8 @@ fn download_json_default_mux_keeps_stdout_valid() -> anyhow::Result<()> {
         .arg(&output_dir)
         .arg("--ffmpeg")
         .arg(&ffmpeg)
+        .arg("--mux-format")
+        .arg("mkv")
         .arg("--no-danmaku")
         .arg("--json");
     let output = command.assert().success().get_output().stdout.clone();
@@ -13581,8 +13621,65 @@ fn download_json_default_mux_keeps_stdout_valid() -> anyhow::Result<()> {
     assert!(
         json["entries"][0]["mux"]["output_path"]
             .as_str()
+            .is_some_and(|path| path.ends_with("Main.mkv"))
+    );
+
+    let default_output_dir = temp.path().join("default-downloads");
+    let default_output = bbdown_command()?
+        .arg("--credential-file")
+        .arg(&credential_file)
+        .arg("--api-base")
+        .arg(server.base_url())
+        .arg("download")
+        .arg("av170001")
+        .arg("--output-dir")
+        .arg(default_output_dir)
+        .arg("--ffmpeg")
+        .arg(&ffmpeg)
+        .arg("--no-danmaku")
+        .arg("--json")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let default_json: Value = serde_json::from_slice(&default_output)?;
+    assert!(
+        default_json["entries"][0]["mux"]["output_path"]
+            .as_str()
             .is_some_and(|path| path.ends_with("Main.mp4"))
     );
+    Ok(())
+}
+
+#[test]
+fn download_mux_format_rejects_no_mux_conflict() -> anyhow::Result<()> {
+    bbdown_command()?
+        .arg("download")
+        .arg("av170001")
+        .arg("--mux-format")
+        .arg("mkv")
+        .arg("--no-mux")
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("cannot be used with"));
+    Ok(())
+}
+
+#[test]
+fn download_mux_format_rejects_only_conflict() -> anyhow::Result<()> {
+    bbdown_command()?
+        .args([
+            "download",
+            "av170001",
+            "--mux-format",
+            "mkv",
+            "--only",
+            "audio",
+        ])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("cannot be used with"));
     Ok(())
 }
 
