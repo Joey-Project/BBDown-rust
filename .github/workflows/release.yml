@@ -25,6 +25,9 @@ on:
 permissions:
   contents: read
 
+# Artifact builds can run from a supplied ref without shared cache access.
+cache-mode: none
+
 jobs:
   build:
     name: Build ${{ matrix.package_suffix }}

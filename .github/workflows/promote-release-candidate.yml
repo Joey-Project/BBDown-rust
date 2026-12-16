@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+# Keep release jobs and their reusable workflows isolated from the shared cache.
+cache-mode: none
+
 concurrency:
   group: release-${{ inputs.version }}
   cancel-in-progress: false

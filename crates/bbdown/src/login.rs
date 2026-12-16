@@ -5,11 +5,9 @@ use crate::{
     Error, Result,
 };
 use md5::Digest;
-use rand::rngs::OsRng;
 use reqwest::header::{ACCEPT, COOKIE, HeaderMap, HeaderValue, ORIGIN, REFERER, SET_COOKIE};
-use rsa::{Oaep, RsaPublicKey, pkcs8::DecodePublicKey};
+use rsa::{PublicKey, pkcs8::DecodePublicKey, sha2::Sha256};
 use serde::{Deserialize, Serialize};
-use sha2::Sha256;
 use std::{
     fmt,
     time::{SystemTime, UNIX_EPOCH},
@@ -1799,15 +1797,11 @@ fn csrf_from_cookie(cookie: &str) -> Option<String> {
 
 fn web_cookie_refresh_correspond_path(timestamp_unix_millis: u64) -> Result<String> {
     let public_key =
-        RsaPublicKey::from_public_key_pem(WEB_COOKIE_REFRESH_PUBLIC_KEY_PEM).map_err(|error| {
+        PublicKey::from_public_key_pem(WEB_COOKIE_REFRESH_PUBLIC_KEY_PEM).map_err(|error| {
             Error::InvalidInput(format!("invalid web cookie refresh public key: {error}"))
         })?;
     let encrypted = public_key
-        .encrypt(
-            &mut OsRng,
-            Oaep::new::<Sha256>(),
-            format!("refresh_{timestamp_unix_millis}").as_bytes(),
-        )
+        .oaep_encrypt::<Sha256>(format!("refresh_{timestamp_unix_millis}").as_bytes())
         .map_err(|error| {
             Error::InvalidInput(format!(
                 "failed to build web cookie refresh challenge: {error}"
