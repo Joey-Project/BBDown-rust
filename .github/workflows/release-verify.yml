@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+# Verification runs code from the supplied ref and does not need a shared cache.
+cache-mode: none
+
 jobs:
   verify:
     name: Verify release source

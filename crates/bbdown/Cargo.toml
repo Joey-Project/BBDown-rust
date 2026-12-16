@@ -21,7 +21,6 @@ http.workspace = true
 http-body-util.workspace = true
 md-5.workspace = true
 prost.workspace = true
-rand.workspace = true
 reqwest.workspace = true
 roxmltree.workspace = true
 rsa.workspace = true
