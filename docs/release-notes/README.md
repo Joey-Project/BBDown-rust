@@ -8,6 +8,8 @@ embedding-facing shape of each source line and shipped release.
 
 ## Versions
 
+- [v0.11.5](v0.11.5.md) adds an opt-in live Bilibili channel menu, updates the Web login RSA
+  dependency, and disables shared caches in release workflows.
 - [v0.11.4](v0.11.4.md): recognize official extensionless Bilibili AI subtitle URLs as JSON and
   save the original contents with a `.json` suffix, including with older unknown download plans.
 - [v0.11.3](v0.11.3.md): terminal QR login for Web and TV, SVG QR output, bilingual CLI Quick
