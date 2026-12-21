@@ -8,6 +8,9 @@ embedding-facing shape of each source line and shipped release.
 
 ## Versions
 
+- [v0.12.0](v0.12.0.md) adds Anime, Documentary, and Guochuang PGC index filtering, excludes
+  mismatched `season_type` rows while preserving upstream cursors, and introduces typed anonymous
+  PGC search (`BiliClient::search_pgc`).
 - [v0.11.5](v0.11.5.md) adds an opt-in live Bilibili channel menu, updates the Web login RSA
   dependency, and disables shared caches in release workflows.
 - [v0.11.4](v0.11.4.md): recognize official extensionless Bilibili AI subtitle URLs as JSON and
