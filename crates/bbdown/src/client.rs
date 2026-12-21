@@ -34,6 +34,7 @@ mod category;
 mod channel_menu;
 mod metadata_page;
 mod pgc_index;
+mod pgc_search;
 mod popular;
 mod ranking;
 mod timetable;
@@ -55,6 +56,10 @@ pub use pgc_index::{
     PGC_INDEX_MAX_PAGE_SIZE, PgcIndexConditions, PgcIndexFilter, PgcIndexFilterSelection,
     PgcIndexFilterValue, PgcIndexItem, PgcIndexKind, PgcIndexOrder, PgcIndexOrderOption,
     PgcIndexPage, PgcIndexQuery, PgcIndexSort,
+};
+pub use pgc_search::{
+    PGC_SEARCH_MAX_ITEMS, PgcSearchEpisode, PgcSearchItem, PgcSearchKind, PgcSearchPage,
+    PgcSearchQuery,
 };
 pub use popular::{
     POPULAR_VIDEO_MAX_PAGE_SIZE, PopularVideoItem, PopularVideoPage, PopularVideoQuery,
@@ -677,6 +682,14 @@ impl BiliClient {
     /// credentials, and limits the navigation and search response bodies.
     pub async fn search_videos(&self, query: VideoSearchQuery) -> Result<VideoSearchPage> {
         video_search::search_videos(self, query).await
+    }
+
+    /// Searches one bounded page of typed PGC seasons (bangumi or film/TV/documentary).
+    ///
+    /// The operation uses the configured API base anonymously with WBI signing,
+    /// excludes ordinary video rows, and limits the navigation and search response bodies.
+    pub async fn search_pgc(&self, query: PgcSearchQuery) -> Result<PgcSearchPage> {
+        pgc_search::search_pgc(self, query).await
     }
 
     /// Returns one bounded page of anonymous popular-video metadata.

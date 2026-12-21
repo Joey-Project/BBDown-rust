@@ -14,15 +14,56 @@ const PGC_INDEX_MAX_FILTER_VALUE_BYTES: usize = 256;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PgcIndexKind {
+    Anime,
     Movie,
+    Documentary,
+    Guochuang,
     Tv,
 }
 
 impl PgcIndexKind {
-    const fn season_type(self) -> u8 {
+    #[must_use]
+    pub const fn season_type(self) -> u8 {
         match self {
+            Self::Anime => 1,
             Self::Movie => 2,
+            Self::Documentary => 3,
+            Self::Guochuang => 4,
             Self::Tv => 5,
+        }
+    }
+
+    #[must_use]
+    pub fn supports_filter_field(self, field: &str) -> bool {
+        match self {
+            Self::Anime => matches!(
+                field,
+                "season_version"
+                    | "spoken_language_type"
+                    | "area"
+                    | "is_finish"
+                    | "copyright"
+                    | "season_status"
+                    | "season_month"
+                    | "year"
+                    | "style_id"
+            ),
+            Self::Movie | Self::Tv => {
+                matches!(field, "area" | "style_id" | "release_date" | "season_status")
+            }
+            Self::Documentary => matches!(
+                field,
+                "style_id" | "producer_id" | "release_date" | "season_status"
+            ),
+            Self::Guochuang => matches!(
+                field,
+                "season_version"
+                    | "is_finish"
+                    | "copyright"
+                    | "season_status"
+                    | "year"
+                    | "style_id"
+            ),
         }
     }
 }
@@ -35,6 +76,7 @@ pub enum PgcIndexOrder {
     Updated,
     Score,
     ReleaseDate,
+    StartDate,
     Danmaku,
     Follow,
 }
@@ -46,16 +88,37 @@ impl PgcIndexOrder {
             Self::Updated => 0,
             Self::Score => 4,
             Self::ReleaseDate => 6,
+            Self::StartDate => 5,
             Self::Danmaku => 1,
             Self::Follow => 3,
         }
     }
 
-    const fn supports(self, kind: PgcIndexKind) -> bool {
+    #[must_use]
+    pub fn parse_api_field(value: &str) -> Option<Self> {
+        match value {
+            "0" => Some(Self::Updated),
+            "1" => Some(Self::Danmaku),
+            "2" => Some(Self::Play),
+            "3" => Some(Self::Follow),
+            "4" => Some(Self::Score),
+            "5" => Some(Self::StartDate),
+            "6" => Some(Self::ReleaseDate),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn supports(self, kind: PgcIndexKind) -> bool {
         match self {
             Self::Play | Self::Updated | Self::Score => true,
-            Self::ReleaseDate => matches!(kind, PgcIndexKind::Movie),
-            Self::Danmaku | Self::Follow => matches!(kind, PgcIndexKind::Tv),
+            Self::ReleaseDate => matches!(kind, PgcIndexKind::Movie | PgcIndexKind::Documentary),
+            Self::StartDate => matches!(kind, PgcIndexKind::Anime | PgcIndexKind::Guochuang),
+            Self::Danmaku => matches!(kind, PgcIndexKind::Documentary | PgcIndexKind::Tv),
+            Self::Follow => matches!(
+                kind,
+                PgcIndexKind::Anime | PgcIndexKind::Guochuang | PgcIndexKind::Tv
+            ),
         }
     }
 }
@@ -78,6 +141,7 @@ impl PgcIndexSort {
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PgcIndexFilterSelection {
     /// Opaque upstream keyword for the area filter.
     pub area: Option<String>,
@@ -87,6 +151,68 @@ pub struct PgcIndexFilterSelection {
     pub release_date: Option<String>,
     /// Opaque upstream keyword for the season-status filter.
     pub season_status: Option<String>,
+    /// Opaque upstream keyword for the season-version filter (`season_version` in the API).
+    pub season_version: Option<String>,
+    /// Opaque upstream keyword for the spoken-language filter (`spoken_language_type` in the API).
+    pub spoken_language_type: Option<String>,
+    /// Opaque upstream keyword for the completion-status filter (`is_finish` in the API).
+    pub is_finish: Option<String>,
+    /// Opaque upstream keyword for the copyright filter.
+    pub copyright: Option<String>,
+    /// Opaque upstream keyword for the release-month filter (`season_month` in the API).
+    pub season_month: Option<String>,
+    /// Opaque upstream keyword for the year filter (`year` in the API).
+    pub year: Option<String>,
+    /// Opaque upstream keyword for the documentary producer filter (`producer_id` in the API).
+    pub producer_id: Option<String>,
+}
+
+impl PgcIndexFilterSelection {
+    /// Sets a known upstream filter field by its API field name.
+    pub fn set_field(&mut self, field: &str, value: impl Into<String>) -> Result<()> {
+        let value = Some(value.into());
+        match field {
+            "area" => self.area = value,
+            "style_id" => self.style_id = value,
+            "release_date" => self.release_date = value,
+            "season_status" => self.season_status = value,
+            "season_version" => self.season_version = value,
+            "spoken_language_type" => self.spoken_language_type = value,
+            "is_finish" => self.is_finish = value,
+            "copyright" => self.copyright = value,
+            "season_month" => self.season_month = value,
+            "year" => self.year = value,
+            "producer_id" => self.producer_id = value,
+            _ => {
+                return Err(Error::Unsupported(format!(
+                    "PGC index filter `{field}` is not supported"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Returns a copy of this selection with the given upstream filter field set.
+    pub fn with_field(mut self, field: &str, value: impl Into<String>) -> Result<Self> {
+        self.set_field(field, value)?;
+        Ok(self)
+    }
+
+    fn entries(&self) -> [(&'static str, Option<&str>); 11] {
+        [
+            ("area", self.area.as_deref()),
+            ("style_id", self.style_id.as_deref()),
+            ("release_date", self.release_date.as_deref()),
+            ("season_status", self.season_status.as_deref()),
+            ("season_version", self.season_version.as_deref()),
+            ("spoken_language_type", self.spoken_language_type.as_deref()),
+            ("is_finish", self.is_finish.as_deref()),
+            ("copyright", self.copyright.as_deref()),
+            ("season_month", self.season_month.as_deref()),
+            ("year", self.year.as_deref()),
+            ("producer_id", self.producer_id.as_deref()),
+        ]
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -279,18 +405,15 @@ struct FirstEpisode {
 }
 
 impl IndexItem {
-    fn into_public(self, kind: PgcIndexKind) -> Result<PgcIndexItem> {
+    fn matches_kind(&self, kind: PgcIndexKind) -> bool {
+        self.season_type
+            .is_none_or(|season_type| season_type == kind.season_type())
+    }
+
+    fn into_public(self) -> Result<PgcIndexItem> {
         if self.season_id == 0 || self.title.trim().is_empty() {
             return Err(Error::InvalidInput(
                 "PGC index returned an item without a valid season ID and title".to_owned(),
-            ));
-        }
-        if self
-            .season_type
-            .is_some_and(|season_type| season_type != kind.season_type())
-        {
-            return Err(Error::InvalidInput(
-                "PGC index returned an item for a different season type".to_owned(),
             ));
         }
         let finished = self
@@ -347,7 +470,8 @@ pub(super) async fn pgc_index(client: &BiliClient, query: PgcIndexQuery) -> Resu
     let items = result
         .list
         .into_iter()
-        .map(|item| item.into_public(query.kind))
+        .filter(|item| item.matches_kind(query.kind))
+        .map(IndexItem::into_public)
         .collect::<Result<Vec<_>>>()?;
     let has_next = result.has_next == 1;
     let next_page = if has_next {
@@ -392,12 +516,7 @@ async fn fetch_configured_index_result(
             .append_pair("sort", &query.sort.value().to_string())
             .append_pair("page", &query.page.to_string())
             .append_pair("pagesize", &query.page_size.to_string());
-        for (field, value) in [
-            ("area", query.filters.area.as_deref()),
-            ("style_id", query.filters.style_id.as_deref()),
-            ("release_date", query.filters.release_date.as_deref()),
-            ("season_status", query.filters.season_status.as_deref()),
-        ] {
+        for (field, value) in query.filters.entries() {
             if let Some(value) = value {
                 pairs.append_pair(field, value);
             }
@@ -576,26 +695,10 @@ fn append_filter_query_pairs(
     filters: &PgcIndexFilterSelection,
 ) {
     pairs.extend(
-        [
-            filters
-                .area
-                .as_deref()
-                .map(|value| ("area", value.to_owned())),
-            filters
-                .style_id
-                .as_deref()
-                .map(|value| ("style_id", value.to_owned())),
-            filters
-                .release_date
-                .as_deref()
-                .map(|value| ("release_date", value.to_owned())),
-            filters
-                .season_status
-                .as_deref()
-                .map(|value| ("season_status", value.to_owned())),
-        ]
-        .into_iter()
-        .flatten(),
+        filters
+            .entries()
+            .into_iter()
+            .filter_map(|(field, value)| value.map(|value| (field, value.to_owned()))),
     );
 }
 
@@ -620,16 +723,18 @@ fn validate_query(query: &PgcIndexQuery) -> Result<()> {
             "PGC index score order only supports descending sort".to_owned(),
         ));
     }
-    for (field, value) in [
-        ("area", query.filters.area.as_deref()),
-        ("style_id", query.filters.style_id.as_deref()),
-        ("release_date", query.filters.release_date.as_deref()),
-        ("season_status", query.filters.season_status.as_deref()),
-    ] {
-        if let Some(value) = value
-            && (value.is_empty()
-                || value.len() > PGC_INDEX_MAX_FILTER_VALUE_BYTES
-                || value.chars().any(char::is_control))
+    for (field, value) in query.filters.entries() {
+        let Some(value) = value else {
+            continue;
+        };
+        if !query.kind.supports_filter_field(field) {
+            return Err(Error::Unsupported(format!(
+                "PGC index filter `{field}` is not supported for the selected kind"
+            )));
+        }
+        if value.is_empty()
+            || value.len() > PGC_INDEX_MAX_FILTER_VALUE_BYTES
+            || value.chars().any(char::is_control)
         {
             return Err(Error::InvalidInput(format!(
                 "PGC index filter {field} must be non-empty, at most {PGC_INDEX_MAX_FILTER_VALUE_BYTES} bytes, and contain no control characters"
@@ -1135,12 +1240,13 @@ mod tests {
                 .with_sort(PgcIndexSort::Ascending)
                 .with_page(3)
                 .with_page_size(2)
-                .with_filters(PgcIndexFilterSelection {
-                    area: Some("-1".to_owned()),
-                    style_id: Some("crime, slice of life".to_owned()),
-                    release_date: Some("2022年, 2023年".to_owned()),
-                    season_status: Some("2".to_owned()),
-                }),
+            .with_filters(PgcIndexFilterSelection {
+                area: Some("-1".to_owned()),
+                style_id: Some("crime, slice of life".to_owned()),
+                release_date: Some("2022年, 2023年".to_owned()),
+                season_status: Some("2".to_owned()),
+                ..PgcIndexFilterSelection::default()
+            }),
         )
         .await?;
         assert_eq!(page.page, 3);
@@ -1327,6 +1433,185 @@ mod tests {
         ));
         redirect.assert_calls(1);
         downstream.assert_calls(0);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn mixed_season_type_rows_are_excluded_while_preserving_upstream_cursor()
+    -> anyhow::Result<()> {
+        let server = MockServer::start();
+        let mixed = server.mock(|when, then| {
+            when.method(GET)
+                .path("/pgc/season/index/result")
+                .query_param("season_type", "2")
+                .query_param("page", "1");
+            then.status(200).json_body(json!({
+                "code": 0,
+                "data": {
+                    "has_next": 1,
+                    "list": [
+                        item(10, 2),
+                        item(11, 1),
+                        item(12, 3),
+                        {
+                            "season_id": 13,
+                            "title": "Omitted season type movie"
+                        }
+                    ],
+                    "num": 1,
+                    "size": 20,
+                    "total": 801
+                }
+            }));
+        });
+        let all_mismatched = server.mock(|when, then| {
+            when.method(GET)
+                .path("/pgc/season/index/result")
+                .query_param("season_type", "2")
+                .query_param("page", "2");
+            then.status(200).json_body(json!({
+                "code": 0,
+                "data": {
+                    "has_next": 1,
+                    "list": [item(21, 1), item(22, 3)],
+                    "num": 2,
+                    "size": 20,
+                    "total": 801
+                }
+            }));
+        });
+
+        let client = client(&server);
+        let page1 = pgc_index(&client, PgcIndexQuery::new(PgcIndexKind::Movie)).await?;
+        assert_eq!(page1.page, 1);
+        assert_eq!(page1.page_size, 20);
+        assert!(page1.has_next);
+        assert_eq!(page1.next_page, Some(2));
+        assert_eq!(page1.total, 801);
+        let ids: Vec<u64> = page1.items.iter().map(|entry| entry.season_id).collect();
+        assert_eq!(ids, vec![10, 13]);
+
+        let page2 = pgc_index(&client, PgcIndexQuery::new(PgcIndexKind::Movie).with_page(2)).await?;
+        assert_eq!(page2.items, Vec::new());
+        assert!(page2.has_next);
+        assert_eq!(page2.next_page, Some(3));
+        assert_eq!(page2.total, 801);
+
+        mixed.assert_calls(1);
+        all_mismatched.assert_calls(1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn anime_and_documentary_indices_encode_kind_specific_filters_and_orders()
+    -> anyhow::Result<()> {
+        let server = MockServer::start();
+        let anime = server.mock(|when, then| {
+            when.method(GET)
+                .path("/pgc/season/index/result")
+                .query_param("type", "1")
+                .query_param("season_type", "1")
+                .query_param("order", "5")
+                .query_param("sort", "0")
+                .query_param("season_version", "1")
+                .query_param("spoken_language_type", "1")
+                .query_param("area", "2")
+                .query_param("is_finish", "1")
+                .query_param("copyright", "3")
+                .query_param("season_status", "1")
+                .query_param("season_month", "4")
+                .query_param("year", "[2026,2027)")
+                .query_param("style_id", "10010");
+            then.status(200).json_body(json!({
+                "code": 0,
+                "data": {"has_next": 0, "list": [item(101, 1)], "num": 1, "size": 20, "total": 1}
+            }));
+        });
+        let documentary = server.mock(|when, then| {
+            when.method(GET)
+                .path("/pgc/season/index/result")
+                .query_param("type", "1")
+                .query_param("season_type", "3")
+                .query_param("order", "1")
+                .query_param("sort", "0")
+                .query_param("producer_id", "4")
+                .query_param("style_id", "10033")
+                .query_param("release_date", "[2026-01-01 00:00:00,2027-01-01 00:00:00)")
+                .query_param("season_status", "1");
+            then.status(200).json_body(json!({
+                "code": 0,
+                "data": {"has_next": 0, "list": [item(202, 3)], "num": 1, "size": 20, "total": 1}
+            }));
+        });
+
+        let client = client(&server);
+        let anime_filters = PgcIndexFilterSelection::default()
+            .with_field("season_version", "1")?
+            .with_field("spoken_language_type", "1")?
+            .with_field("area", "2")?
+            .with_field("is_finish", "1")?
+            .with_field("copyright", "3")?
+            .with_field("season_status", "1")?
+            .with_field("season_month", "4")?
+            .with_field("year", "[2026,2027)")?
+            .with_field("style_id", "10010")?;
+        let anime_page = pgc_index(
+            &client,
+            PgcIndexQuery::new(PgcIndexKind::Anime)
+                .with_order(PgcIndexOrder::StartDate)
+                .with_filters(anime_filters),
+        )
+        .await?;
+        assert_eq!(anime_page.items[0].season_id, 101);
+
+        let doc_filters = PgcIndexFilterSelection::default()
+            .with_field("producer_id", "4")?
+            .with_field("style_id", "10033")?
+            .with_field("release_date", "[2026-01-01 00:00:00,2027-01-01 00:00:00)")?
+            .with_field("season_status", "1")?;
+        let doc_page = pgc_index(
+            &client,
+            PgcIndexQuery::new(PgcIndexKind::Documentary)
+                .with_order(PgcIndexOrder::Danmaku)
+                .with_filters(doc_filters),
+        )
+        .await?;
+        assert_eq!(doc_page.items[0].season_id, 202);
+
+        anime.assert_calls(1);
+        documentary.assert_calls(1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn unsupported_filters_for_kind_fail_before_network() -> anyhow::Result<()> {
+        let server = MockServer::start();
+        let any_request = server.mock(|when, then| {
+            when.method(GET);
+            then.status(200).json_body(json!({}));
+        });
+        let client = client(&server);
+        let cases = [
+            PgcIndexQuery::new(PgcIndexKind::Movie)
+                .with_filters(PgcIndexFilterSelection::default().with_field("producer_id", "4")?),
+            PgcIndexQuery::new(PgcIndexKind::Anime)
+                .with_filters(PgcIndexFilterSelection::default().with_field("release_date", "2026")?),
+            PgcIndexQuery::new(PgcIndexKind::Documentary)
+                .with_filters(PgcIndexFilterSelection::default().with_field("area", "1")?),
+            PgcIndexQuery::new(PgcIndexKind::Movie).with_order(PgcIndexOrder::StartDate),
+            PgcIndexQuery::new(PgcIndexKind::Anime).with_order(PgcIndexOrder::ReleaseDate),
+        ];
+        for query in cases {
+            assert!(matches!(
+                pgc_index(&client, query).await,
+                Err(Error::Unsupported(_))
+            ));
+        }
+        assert!(matches!(
+            PgcIndexFilterSelection::default().with_field("unknown_field", "1"),
+            Err(Error::Unsupported(_))
+        ));
+        any_request.assert_calls(0);
         Ok(())
     }
 }
