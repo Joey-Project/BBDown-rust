@@ -49,7 +49,10 @@ impl PgcIndexKind {
                     | "style_id"
             ),
             Self::Movie | Self::Tv => {
-                matches!(field, "area" | "style_id" | "release_date" | "season_status")
+                matches!(
+                    field,
+                    "area" | "style_id" | "release_date" | "season_status"
+                )
             }
             Self::Documentary => matches!(
                 field,
@@ -1240,13 +1243,13 @@ mod tests {
                 .with_sort(PgcIndexSort::Ascending)
                 .with_page(3)
                 .with_page_size(2)
-            .with_filters(PgcIndexFilterSelection {
-                area: Some("-1".to_owned()),
-                style_id: Some("crime, slice of life".to_owned()),
-                release_date: Some("2022年, 2023年".to_owned()),
-                season_status: Some("2".to_owned()),
-                ..PgcIndexFilterSelection::default()
-            }),
+                .with_filters(PgcIndexFilterSelection {
+                    area: Some("-1".to_owned()),
+                    style_id: Some("crime, slice of life".to_owned()),
+                    release_date: Some("2022年, 2023年".to_owned()),
+                    season_status: Some("2".to_owned()),
+                    ..PgcIndexFilterSelection::default()
+                }),
         )
         .await?;
         assert_eq!(page.page, 3);
@@ -1491,7 +1494,11 @@ mod tests {
         let ids: Vec<u64> = page1.items.iter().map(|entry| entry.season_id).collect();
         assert_eq!(ids, vec![10, 13]);
 
-        let page2 = pgc_index(&client, PgcIndexQuery::new(PgcIndexKind::Movie).with_page(2)).await?;
+        let page2 = pgc_index(
+            &client,
+            PgcIndexQuery::new(PgcIndexKind::Movie).with_page(2),
+        )
+        .await?;
         assert_eq!(page2.items, Vec::new());
         assert!(page2.has_next);
         assert_eq!(page2.next_page, Some(3));
@@ -1594,8 +1601,9 @@ mod tests {
         let cases = [
             PgcIndexQuery::new(PgcIndexKind::Movie)
                 .with_filters(PgcIndexFilterSelection::default().with_field("producer_id", "4")?),
-            PgcIndexQuery::new(PgcIndexKind::Anime)
-                .with_filters(PgcIndexFilterSelection::default().with_field("release_date", "2026")?),
+            PgcIndexQuery::new(PgcIndexKind::Anime).with_filters(
+                PgcIndexFilterSelection::default().with_field("release_date", "2026")?,
+            ),
             PgcIndexQuery::new(PgcIndexKind::Documentary)
                 .with_filters(PgcIndexFilterSelection::default().with_field("area", "1")?),
             PgcIndexQuery::new(PgcIndexKind::Movie).with_order(PgcIndexOrder::StartDate),

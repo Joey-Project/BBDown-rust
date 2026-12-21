@@ -376,7 +376,10 @@ fn pgc_index_and_pgc_search_types_are_reexported() -> anyhow::Result<()> {
         .with_filters(filters);
     assert_eq!(index_query.kind.season_type(), 1);
     assert!(PgcIndexKind::Documentary.supports_filter_field("producer_id"));
-    assert_eq!(PgcIndexOrder::parse_api_field("5"), Some(PgcIndexOrder::StartDate));
+    assert_eq!(
+        PgcIndexOrder::parse_api_field("5"),
+        Some(PgcIndexOrder::StartDate)
+    );
     let _index_call = client.pgc_index(index_query);
     let _doc_conditions_call = client.pgc_index_conditions(PgcIndexKind::Documentary);
 

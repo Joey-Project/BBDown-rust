@@ -548,7 +548,10 @@ mod tests {
         assert_eq!(film_page.items.len(), 1);
         assert_eq!(film_page.items[0].season_id, 95_645);
         assert_eq!(film_page.items[0].season_type, Some(3));
-        assert_eq!(film_page.items[0].season_type_name.as_deref(), Some("纪录片"));
+        assert_eq!(
+            film_page.items[0].season_type_name.as_deref(),
+            Some("纪录片")
+        );
         assert_eq!(film_page.items[0].title, "舌尖上的中国4");
 
         assert_eq!(nav.calls(), 2);
