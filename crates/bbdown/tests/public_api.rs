@@ -363,3 +363,31 @@ fn category_catalog_is_public_and_serde_round_trips() -> anyhow::Result<()> {
     assert_eq!(entry.sub_channel_id, None);
     Ok(())
 }
+
+#[test]
+fn pgc_index_and_pgc_search_types_are_reexported() -> anyhow::Result<()> {
+    let client = BiliClient::new(ClientConfig::default());
+    let filters = PgcIndexFilterSelection::default()
+        .with_field("year", "[2026,2027)")?
+        .with_field("style_id", "10010")?;
+    let index_query = PgcIndexQuery::new(PgcIndexKind::Anime)
+        .with_order(PgcIndexOrder::StartDate)
+        .with_sort(PgcIndexSort::Descending)
+        .with_filters(filters);
+    assert_eq!(index_query.kind.season_type(), 1);
+    assert!(PgcIndexKind::Documentary.supports_filter_field("producer_id"));
+    assert_eq!(
+        PgcIndexOrder::parse_api_field("5"),
+        Some(PgcIndexOrder::StartDate)
+    );
+    let _index_call = client.pgc_index(index_query);
+    let _doc_conditions_call = client.pgc_index_conditions(PgcIndexKind::Documentary);
+
+    let search_query =
+        bbdown_core::PgcSearchQuery::new(bbdown_core::PgcSearchKind::FilmAndTv, "流浪地球")
+            .with_page(2);
+    assert_eq!(search_query.kind.api_value(), "media_ft");
+    assert_eq!(bbdown_core::PGC_SEARCH_MAX_ITEMS, 20);
+    let _search_call = client.search_pgc(search_query);
+    Ok(())
+}

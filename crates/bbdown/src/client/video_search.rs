@@ -308,14 +308,14 @@ pub(super) async fn search_videos(
     })
 }
 
-fn filter_wbi_keyword(keyword: &str) -> String {
+pub(super) fn filter_wbi_keyword(keyword: &str) -> String {
     keyword
         .chars()
         .filter(|character| !matches!(character, '!' | '\'' | '(' | ')' | '*'))
         .collect()
 }
 
-fn normalize_keyword(keyword: &str) -> String {
+pub(super) fn normalize_keyword(keyword: &str) -> String {
     filter_wbi_keyword(keyword).trim().to_owned()
 }
 
@@ -342,7 +342,11 @@ fn signed_video_search_query(
     Ok(wbi_signed_query(params, mixin_key))
 }
 
-async fn get_bounded_json_without_cookie<T>(client: &BiliClient, url: url::Url) -> Result<T>
+pub(super) async fn get_bounded_json_without_cookie_labeled<T>(
+    client: &BiliClient,
+    url: url::Url,
+    label: &str,
+) -> Result<T>
 where
     T: for<'de> Deserialize<'de>,
 {
@@ -355,9 +359,9 @@ where
         .await
         .map_err(BiliClient::http_error_without_url)?;
     if response.status().is_redirection() {
-        return Err(Error::InvalidInput(
-            "video search API endpoint redirected; redirect was not followed".to_owned(),
-        ));
+        return Err(Error::InvalidInput(format!(
+            "{label} API endpoint redirected; redirect was not followed"
+        )));
     }
     let mut response = response
         .error_for_status()
@@ -367,7 +371,7 @@ where
         .is_some_and(|content_length| content_length > VIDEO_SEARCH_RESPONSE_MAX_BYTES as u64)
     {
         return Err(Error::InvalidInput(format!(
-            "bounded video search API response exceeded the {VIDEO_SEARCH_RESPONSE_MAX_BYTES}-byte limit"
+            "bounded {label} API response exceeded the {VIDEO_SEARCH_RESPONSE_MAX_BYTES}-byte limit"
         )));
     }
     let mut body = Vec::new();
@@ -378,7 +382,7 @@ where
     {
         if body.len().saturating_add(chunk.len()) > VIDEO_SEARCH_RESPONSE_MAX_BYTES {
             return Err(Error::InvalidInput(format!(
-                "bounded video search API response exceeded the {VIDEO_SEARCH_RESPONSE_MAX_BYTES}-byte limit"
+                "bounded {label} API response exceeded the {VIDEO_SEARCH_RESPONSE_MAX_BYTES}-byte limit"
             )));
         }
         body.extend_from_slice(&chunk);
@@ -386,7 +390,14 @@ where
     serde_json::from_slice(&body).map_err(Error::from)
 }
 
-fn clean_highlighted_text(raw: &str) -> String {
+async fn get_bounded_json_without_cookie<T>(client: &BiliClient, url: url::Url) -> Result<T>
+where
+    T: for<'de> Deserialize<'de>,
+{
+    get_bounded_json_without_cookie_labeled(client, url, "video search").await
+}
+
+pub(super) fn clean_highlighted_text(raw: &str) -> String {
     let mut text = String::with_capacity(raw.len());
     let mut inside_tag = false;
     for ch in raw.chars() {

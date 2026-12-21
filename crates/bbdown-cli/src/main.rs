@@ -400,14 +400,20 @@ enum PgcTimetableKindArg {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
 enum PgcIndexKindArg {
+    Anime,
     Movie,
+    Documentary,
+    Guochuang,
     Tv,
 }
 
 impl From<PgcIndexKindArg> for PgcIndexKind {
     fn from(kind: PgcIndexKindArg) -> Self {
         match kind {
+            PgcIndexKindArg::Anime => Self::Anime,
             PgcIndexKindArg::Movie => Self::Movie,
+            PgcIndexKindArg::Documentary => Self::Documentary,
+            PgcIndexKindArg::Guochuang => Self::Guochuang,
             PgcIndexKindArg::Tv => Self::Tv,
         }
     }
@@ -420,6 +426,8 @@ enum PgcIndexOrderArg {
     Score,
     #[value(name = "release-date")]
     ReleaseDate,
+    #[value(name = "start-date")]
+    StartDate,
     Danmaku,
     Follow,
 }
@@ -431,6 +439,7 @@ impl From<PgcIndexOrderArg> for PgcIndexOrder {
             PgcIndexOrderArg::Updated => Self::Updated,
             PgcIndexOrderArg::Score => Self::Score,
             PgcIndexOrderArg::ReleaseDate => Self::ReleaseDate,
+            PgcIndexOrderArg::StartDate => Self::StartDate,
             PgcIndexOrderArg::Danmaku => Self::Danmaku,
             PgcIndexOrderArg::Follow => Self::Follow,
         }
@@ -2610,6 +2619,7 @@ async fn handle_pgc_index(
                 style_id: style,
                 release_date,
                 season_status,
+                ..PgcIndexFilterSelection::default()
             };
             let result = client
                 .pgc_index(
@@ -2648,15 +2658,13 @@ fn validate_pgc_index_order(
     order: PgcIndexOrderArg,
     ascending: bool,
 ) -> anyhow::Result<()> {
+    let core_kind: PgcIndexKind = kind.into();
+    let core_order: PgcIndexOrder = order.into();
     ensure!(
-        !(kind == PgcIndexKindArg::Movie
-            && matches!(order, PgcIndexOrderArg::Danmaku | PgcIndexOrderArg::Follow)),
-        "order `{}` is not supported for movie listings",
-        pgc_index_order_name(order)
-    );
-    ensure!(
-        !(kind == PgcIndexKindArg::Tv && order == PgcIndexOrderArg::ReleaseDate),
-        "order `release-date` is not supported for TV listings"
+        core_order.supports(core_kind),
+        "order `{}` is not supported for {} listings",
+        pgc_index_order_name(order),
+        pgc_index_kind_name(core_kind)
     );
     ensure!(
         !(ascending && order == PgcIndexOrderArg::Score),
@@ -2665,12 +2673,24 @@ fn validate_pgc_index_order(
     Ok(())
 }
 
+const fn pgc_index_kind_name(kind: PgcIndexKind) -> &'static str {
+    match kind {
+        PgcIndexKind::Anime => "anime",
+        PgcIndexKind::Movie => "movie",
+        PgcIndexKind::Documentary => "documentary",
+        PgcIndexKind::Guochuang => "guochuang",
+        PgcIndexKind::Tv => "TV",
+        _ => "unknown",
+    }
+}
+
 const fn pgc_index_order_name(order: PgcIndexOrderArg) -> &'static str {
     match order {
         PgcIndexOrderArg::Play => "play",
         PgcIndexOrderArg::Updated => "updated",
         PgcIndexOrderArg::Score => "score",
         PgcIndexOrderArg::ReleaseDate => "release-date",
+        PgcIndexOrderArg::StartDate => "start-date",
         PgcIndexOrderArg::Danmaku => "danmaku",
         PgcIndexOrderArg::Follow => "follow",
     }
@@ -2678,7 +2698,10 @@ const fn pgc_index_order_name(order: PgcIndexOrderArg) -> &'static str {
 
 fn print_pgc_index_page(page: &bbdown_core::PgcIndexPage) {
     let kind = match page.kind {
+        PgcIndexKind::Anime => "anime",
         PgcIndexKind::Movie => "movie",
+        PgcIndexKind::Documentary => "documentary",
+        PgcIndexKind::Guochuang => "guochuang",
         PgcIndexKind::Tv => "tv",
         _ => "unknown",
     };
@@ -2740,7 +2763,10 @@ fn print_pgc_index_page(page: &bbdown_core::PgcIndexPage) {
 
 fn print_pgc_index_conditions(conditions: &bbdown_core::PgcIndexConditions) {
     let kind = match conditions.kind {
+        PgcIndexKind::Anime => "anime",
         PgcIndexKind::Movie => "movie",
+        PgcIndexKind::Documentary => "documentary",
+        PgcIndexKind::Guochuang => "guochuang",
         PgcIndexKind::Tv => "tv",
         _ => "unknown",
     };
