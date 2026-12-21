@@ -379,7 +379,8 @@ struct ConditionOrder {
 #[derive(Debug, Deserialize)]
 struct IndexResponse {
     has_next: u8,
-    list: Vec<IndexItem>,
+    #[serde(default)]
+    list: Option<Vec<IndexItem>>,
     num: u32,
     size: u32,
     total: u64,
@@ -460,18 +461,18 @@ pub(super) async fn pgc_index(client: &BiliClient, query: PgcIndexQuery) -> Resu
             "PGC index returned a non-positive current page number".to_owned(),
         ));
     }
+    let list = result.list.unwrap_or_default();
     if result.size == 0
         || result.size > u32::from(PGC_INDEX_MAX_PAGE_SIZE)
         || result.size > u32::from(query.page_size)
-        || result.list.len() > usize::from(query.page_size)
-        || result.list.len() > usize::try_from(result.size).unwrap_or(usize::MAX)
+        || list.len() > usize::from(query.page_size)
+        || list.len() > usize::try_from(result.size).unwrap_or(usize::MAX)
     {
         return Err(Error::InvalidInput(
             "PGC index returned an invalid or oversized page".to_owned(),
         ));
     }
-    let items = result
-        .list
+    let items = list
         .into_iter()
         .filter(|item| item.matches_kind(query.kind))
         .map(IndexItem::into_public)
@@ -1620,6 +1621,39 @@ mod tests {
             Err(Error::Unsupported(_))
         ));
         any_request.assert_calls(0);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn empty_result_with_omitted_or_null_list_succeeds() -> anyhow::Result<()> {
+        for (name, body) in [
+            (
+                "omitted list",
+                json!({"code": 0, "data": {"has_next": 0, "num": 1, "size": 20, "total": 0}}),
+            ),
+            (
+                "null list",
+                json!({"code": 0, "data": {"has_next": 0, "list": null, "num": 1, "size": 20, "total": 0}}),
+            ),
+        ] {
+            let server = MockServer::start();
+            let mock = server.mock(|when, then| {
+                when.method(GET)
+                    .path("/pgc/season/index/result")
+                    .query_param("season_type", "1");
+                then.status(200).json_body(body);
+            });
+            let page = pgc_index(
+                &client(&server),
+                PgcIndexQuery::new(PgcIndexKind::Anime).with_order(PgcIndexOrder::StartDate),
+            )
+            .await?;
+            assert_eq!(page.items, Vec::new(), "case: {name}");
+            assert_eq!(page.total, 0, "case: {name}");
+            assert!(!page.has_next, "case: {name}");
+            assert_eq!(page.next_page, None, "case: {name}");
+            mock.assert_calls(1);
+        }
         Ok(())
     }
 }
