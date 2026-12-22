@@ -8,6 +8,9 @@ embedding-facing shape of each source line and shipped release.
 
 ## Versions
 
+- [v0.12.1](v0.12.1.md) tolerates omitted or `null` `data.list` fields in empty PGC index
+  responses so filtered catalog queries with zero matches return an empty page instead of a
+  deserialization failure.
 - [v0.12.0](v0.12.0.md) adds Anime, Documentary, and Guochuang PGC index filtering, excludes
   mismatched `season_type` rows while preserving upstream cursors, and introduces typed anonymous
   PGC search (`BiliClient::search_pgc`).
